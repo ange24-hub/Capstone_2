@@ -51,7 +51,6 @@ class RegistryPrintTest extends TestCase
 
         foreach ([
             Inhabitant::RESIDENCE_HERE => 'registered',
-            Inhabitant::RESIDENCE_ELSEWHERE => 'living_elsewhere',
             Inhabitant::RESIDENCE_UNCONFIRMED => 'unconfirmed',
         ] as $residenceScope => $reportScope) {
             $this->get(route('barangay.residence.index', ['scope' => $residenceScope]))->assertOk()
@@ -59,6 +58,8 @@ class RegistryPrintTest extends TestCase
                 ->assertSee(route('barangay.registry.download', ['scope' => $reportScope]), false)
                 ->assertDontSee('Download CSV');
         }
+        $this->get(route('barangay.residence.index', ['scope' => Inhabitant::RESIDENCE_ELSEWHERE]))
+            ->assertRedirect(route('barangay.registry.moved-out'));
 
         $unconfirmedSheet = $this->worksheet($this->get(route('barangay.registry.download', ['scope' => 'unconfirmed']))->assertOk()->getContent());
         $this->assertStringContainsString('UnconfirmedPerson', $unconfirmedSheet);
@@ -199,12 +200,14 @@ class RegistryPrintTest extends TestCase
                 ->assertViewHas('reportHouseholdCount', 2)
                 ->assertSee('id="registry-records"', false)
                 ->assertSee('#registry-records', false)
-                ->assertSee('Households in this report: 2');
+                ->assertSee('<dt>Households in this report</dt><dd>2</dd>', false);
         }
         $this->get(route('barangay.registry.active', ['search' => 'SecondHousehold']))->assertOk()
-            ->assertViewHas('reportHouseholdCount', 1)->assertSee('Households in this report: 1');
+            ->assertViewHas('reportHouseholdCount', 1)->assertSee('<dt>Households in results</dt><dd>1</dd>', false)
+            ->assertSee('Clear search');
         $this->get(route('barangay.registry.active', ['search' => 'NoMatchingResident']))->assertOk()
-            ->assertViewHas('reportHouseholdCount', 0);
+            ->assertViewHas('reportHouseholdCount', 0)
+            ->assertSee('No residents match your search.');
 
         foreach (['consolidated' => 2, 'registered' => 1, 'living_elsewhere' => 1, 'unconfirmed' => 0] as $scope => $expected) {
             $this->get(route('barangay.registry.print', ['scope' => $scope]))->assertOk()

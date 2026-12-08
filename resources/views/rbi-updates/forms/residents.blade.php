@@ -1,16 +1,18 @@
-                <form method="POST" action="{{ $editingReport ? route('barangay.rbi-updates.update', $editingReport) : route('barangay.rbi-updates.store') }}" id="rbi-monthly-form" data-entry-today="{{ now()->format('Y-m-d') }}" autocomplete="off">
+                <form method="POST" enctype="multipart/form-data" action="{{ $editingReport ? route('barangay.rbi-updates.update', $editingReport) : route('barangay.rbi-updates.store') }}" id="rbi-monthly-form" data-entry-today="{{ now()->format('Y-m-d') }}" autocomplete="off">
                     @csrf
+                    <input type="hidden" name="form_version" value="{{ (int) $formVersion->id }}">
                     <input type="hidden" name="form_section" value="monthly">
                     @if ($editingReport) @method('PUT') @endif
+                    @include('rbi-updates.forms._logo')
+                    @if($formVersion->workbook_template_id)
+                        <p class="field-help">Excel template: <strong>{{ $formVersion->workbookTemplate->name }}</strong></p>
+                    @endif
 
                     <div class="form-grid grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2" data-rbi-common-fields>
                         <div><label>Barangay</label><input type="text" value="{{ $barangay->name }}" readonly></div>
                         <div>
                             <label for="reporting_month">For the month of <x-required-mark /></label>
                             <input id="reporting_month" name="reporting_month" type="month" value="{{ old('reporting_month', $defaultReportingMonth) }}" required>
-                            @if (request()->boolean('new'))
-                                <small class="field-help">Select the month for the new report. To add entries to an already submitted month, use “Update form” in the history below.</small>
-                            @endif
                         </div>
                     </div>
 
@@ -37,7 +39,6 @@
                                         <label data-family-head-label>Household head <span class="rbi-optional-label">Optional</span></label>
                                         <input type="text" value="{{ $family['household_head'] }}" list="rbi-household-heads" data-family-head autocomplete="off">
                                         <input type="hidden" value="{{ $family['household_id'] }}" data-family-household-id></div><div><label>Household number</label><input value="{{ $family['household_number'] ?? '' }}" data-family-household-number maxlength="100" placeholder="Existing number, or leave blank">
-                                        <small class="field-help">Use an existing number, or leave blank.</small>
                                         <p class="rbi-household-notice" data-household-match-notice role="status" aria-live="polite" hidden></p>
                                     </div>
                                 </div>
@@ -62,7 +63,7 @@
                                                 @foreach ($memberFields as $field => $label)
                                                     <div>
                                                         <label>{{ $label }} @if(in_array($field, $requiredMemberFields, true))<x-required-mark />@endif</label>
-                                                        @if (in_array($field, ['civil_status', 'education_level', 'religion'], true))
+                                                        @if (isset(App\Support\RbiFieldOptions::all()[$field]))
                                                             <x-rbi-dropdown :field="$field" :name="'rows['.$currentRowIndex.']['.$field.']'" :value="$member[$field] ?? ''" :required="in_array($field, $requiredMemberFields, true)" />
                                                         @elseif ($field === 'sex')
                                                             <select name="rows[{{ $currentRowIndex }}][{{ $field }}]" required>
@@ -71,7 +72,7 @@
                                                                 <option value="Female" @selected(($member[$field] ?? '') === 'Female')>Female</option>
                                                             </select>
                                                         @else
-                                                            <input name="rows[{{ $currentRowIndex }}][{{ $field }}]" type="{{ $field === 'birth_date' ? 'date' : 'text' }}" value="{{ $member[$field] ?? '' }}" @required(in_array($field, $requiredMemberFields, true)) @if($field === 'recorded_age') maxlength="30" placeholder="e.g. 25 or 2 months old" @endif>
+                                                            <input name="rows[{{ $currentRowIndex }}][{{ $field }}]" type="{{ $extraTypes[$field] ?? ($field === 'birth_date' ? 'date' : 'text') }}" @if(($extraTypes[$field] ?? null) === 'number') step="any" @endif value="{{ $member[$field] ?? '' }}" @required(in_array($field, $requiredMemberFields, true)) @if($field === 'recorded_age') maxlength="30" placeholder="e.g. 25 or 2 months old" @endif>
                                                         @endif
                                                     </div>
                                                 @endforeach
@@ -85,7 +86,6 @@
                         @endforeach
                     </div>
                     <div class="form-actions split-actions flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
-                        <small class="field-help">Each family becomes a complete RBI form/page inside one monthly PDF.</small>
                         <button type="button" id="add-family-form">Add Another Family Form</button>
                     </div>
 
@@ -96,7 +96,7 @@
                     </section>
 
                     <div class="form-actions split-actions civic-sticky-actions flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
-                        <span data-rbi-step-status>Complete the monthly form, then save once.</span>
+                        <span data-rbi-step-status aria-live="polite"></span>
                         <div class="toolbar compact-toolbar flex flex-wrap items-end gap-3">
                             <button class="secondary-button" type="button" data-rbi-previous hidden>Back</button>
                             <button class="button" type="button" data-rbi-next hidden>Continue</button>

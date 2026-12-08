@@ -26,5 +26,6 @@
                 </form>
             </div>
         </details>
+        @include('rbi-updates._generated-history')
         @include('rbi-updates._saved-inhabitants')
         @include('rbi-updates._consolidated-inhabitants')

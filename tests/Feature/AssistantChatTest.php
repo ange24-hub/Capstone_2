@@ -100,7 +100,7 @@ class AssistantChatTest extends TestCase
         $this->actingAs($municipal)
             ->postJson(route('assistant.chat'), ['message' => 'Summarize submitted RBI forms'])
             ->assertOk()
-            ->assertJsonPath('reply', 'The Municipal LGU has received 1 submitted RBI form(s). The latest is Banday for August 2026.');
+            ->assertJsonPath('reply', 'DILG staff have received 1 submitted RBI form(s). The latest is Banday for August 2026.');
     }
 
     public function test_resident_cannot_use_assistant_to_read_the_central_registry(): void

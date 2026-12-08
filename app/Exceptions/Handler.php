@@ -3,7 +3,9 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
-use Throwable;
+use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class Handler extends ExceptionHandler
 {
@@ -23,8 +25,13 @@ class Handler extends ExceptionHandler
      */
     public function register(): void
     {
-        $this->reportable(function (Throwable $e) {
-            //
+        $this->renderable(function (HttpException $exception, Request $request) {
+            if ($exception->getPrevious() instanceof TokenMismatchException
+                && $request->routeIs('login.store')
+                && ! $request->expectsJson()) {
+                return redirect()->route('login', [], 303)
+                    ->withErrors(['login' => 'Your sign-in form expired. Enter your details again.']);
+            }
         });
     }
 }

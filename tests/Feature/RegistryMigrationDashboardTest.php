@@ -370,7 +370,11 @@ class RegistryMigrationDashboardTest extends TestCase
             ->assertHeader('content-type', 'application/pdf');
 
         $this->actingAs($secretary)
-            ->post(route('registry.new-inhabitant-monthly-reports.submit', '2026-10'))
+            ->post(route('registry.new-inhabitant-monthly-reports.submit', '2026-10'), [
+                'prepared_by' => 'Test Encoder', 'attested_by' => 'Test Captain',
+                'prepared_signature_upload' => \Illuminate\Http\UploadedFile::fake()->image('encoder.png'),
+                'attested_signature_upload' => \Illuminate\Http\UploadedFile::fake()->image('captain.png'),
+            ])
             ->assertRedirect();
 
         $submitted = BarangayRbiUpdate::where('barangay_user_id', $secretary->id)

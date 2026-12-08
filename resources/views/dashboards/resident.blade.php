@@ -5,9 +5,7 @@
     <section class="dashboard-page resident-dashboard workspace-page workspace-page-{{ $workspacePage ?? 'overview' }}" aria-labelledby="resident-dashboard-title">
         <header class="dashboard-page-header flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-transparent bg-none pb-6 shadow-none">
             <x-workspace-heading icon="home">
-                <span class="dashboard-eyebrow text-xs font-semibold uppercase tracking-widest text-blue-700">{{ ($workspacePage ?? 'overview') === 'create' ? 'New Transaction' : (($workspacePage ?? 'overview') === 'history' ? 'Transaction History' : 'Resident Services') }}</span>
-                <h1 id="resident-dashboard-title">{{ ($workspacePage ?? 'overview') === 'create' ? 'Request a document' : (($workspacePage ?? 'overview') === 'history' ? 'My document requests' : 'Good day, '.str(auth()->user()->name)->before(' ').'.') }}</h1>
-                <p>{{ ($workspacePage ?? 'overview') === 'create' ? 'Choose a barangay document and submit its purpose.' : (($workspacePage ?? 'overview') === 'history' ? 'Track statuses, payment verification, and barangay remarks.' : 'Request barangay documents and follow every update from one place.') }}</p>
+                <h1 id="resident-dashboard-title">{{ ($workspacePage ?? 'overview') === 'create' ? 'Request a document' : (($workspacePage ?? 'overview') === 'history' ? 'My document requests' : 'Resident overview') }}</h1>
             </x-workspace-heading>
             <div class="dashboard-context-card rounded-xl border border-slate-200 bg-white p-4 text-slate-700 ">
                 <span class="context-icon"><x-app-icon name="location" /></span>
@@ -21,17 +19,17 @@
         @endif
 
         @if (($workspacePage ?? 'overview') === 'overview')
+        <nav class="overview-links" aria-label="Resident service shortcuts">
+            <a href="{{ route('resident.document-requests.create') }}"><x-app-icon name="form" /> Request a document</a>
+            <a href="{{ route('resident.document-payments.history') }}"><x-app-icon name="clock" /> Payment history</a>
+            <a href="{{ route('concerns.create') }}"><x-app-icon name="activity" /> Report a concern</a>
+        </nav>
         <section class="dashboard-metrics grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Request summary">
             <x-summary-card label="In progress" :value="number_format($activeRequests)" detail="Processing or ready to claim" icon="activity" tone="info" />
-            <x-summary-card label="Awaiting review" :value="number_format($pendingRequests)" detail="Submitted to your barangay" icon="clock" tone="warning" />
-            <x-summary-card label="All requests" :value="number_format($documentRequests->total())" detail="Your complete request history" icon="document" />
-            <x-summary-card label="Completed" :value="number_format($completedRequests)" detail="Finished transactions" icon="check" tone="success" />
+            <x-summary-card label="Awaiting review" :value="number_format($pendingRequests)" icon="clock" tone="warning" />
+            <x-summary-card label="All requests" :value="number_format($documentRequests->total())" icon="document" />
+            <x-summary-card label="Completed" :value="number_format($completedRequests)" icon="check" tone="success" />
         </section>
-
-        <nav class="workspace-launcher" aria-label="Resident service shortcuts">
-            <a href="{{ route('resident.document-requests.create') }}"><span class="workspace-launcher-icon"><x-app-icon name="form" /></span><span><strong>Request a document</strong><em>Choose a document and submit its purpose</em></span><x-app-icon name="arrow-right" /></a>
-            <a href="{{ route('resident.document-payments.history') }}"><span class="workspace-launcher-icon"><x-app-icon name="document" /></span><span><strong>Payment history</strong><em>View previous payments</em></span><x-app-icon name="arrow-right" /></a>
-        </nav>
 
         @include('dashboards.partials.resident-request-overview')
         @endif
@@ -61,7 +59,6 @@
                         <div class="field-group">
                             <label for="purpose">Purpose</label>
                             <textarea id="purpose" name="purpose" maxlength="255" placeholder="Example: Employment requirement" required>{{ old('purpose') }}</textarea>
-                            <small class="field-help">Keep the purpose brief and specific.</small>
                         </div>
                         <div class="form-actions flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5"><button type="submit">Submit request <x-app-icon name="arrow-right" /></button></div>
                     </form>
@@ -82,14 +79,14 @@
         @if (($workspacePage ?? 'overview') === 'history')
         <section id="request-history" class="dashboard-card rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" aria-labelledby="request-history-title" style="scroll-margin-top: 100px">
             <header class="dashboard-card-header flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-                <div><h2 id="request-history-title">Request history</h2><p>Newest first. Check each request for payment or collection instructions.</p></div>
+                <div><h2 id="request-history-title">Request history</h2><p>Newest first.</p></div>
                 <span class="count-chip">{{ $documentRequests->total() }} total</span>
             </header>
 
             @if ($documentRequests->isEmpty())
                 <div class="dashboard-empty-state rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600"><span class="empty-icon"><x-app-icon name="inbox" /></span><strong>No requests yet</strong><span>Your first document request will appear here.</span></div>
             @else
-                <p class="field-help">Showing {{ $documentRequests->firstItem() }}–{{ $documentRequests->lastItem() }} of {{ $documentRequests->total() }} requests · 5 per page</p>
+                <p class="field-help">Showing {{ $documentRequests->firstItem() }}–{{ $documentRequests->lastItem() }} of {{ $documentRequests->total() }} requests</p>
                 <div class="request-card-list">
                     @foreach ($documentRequests as $request)
                         <article class="resident-request-card" id="request-{{ $request->id }}">
@@ -147,7 +144,7 @@
                                             <small>Online collection is awaiting official GCash setup.</small>
                                         @endif
                                     @elseif ($request->payment_status === App\Models\DocumentRequest::PAYMENT_PENDING)
-                                        <div class="payment-summary"><span>Payment submitted for verification</span><strong>Reference {{ $request->payment_reference }}</strong><small>{{ optional($request->payment_transaction_at)->format('M d, Y · h:i A') }}</small>@if ($request->payment_proof_path)<a href="{{ route('document-payments.proof', $request) }}">View submitted receipt</a>@endif</div>
+                                        <div class="payment-summary"><span>Payment submitted for verification</span><strong>Reference {{ $request->payment_reference }}</strong><small>{{ optional($request->payment_transaction_at)->format('M d, Y · h:i A') }}</small>@if ($request->payment_proof_path)<a href="{{ route('document-payments.proof', $request) }}" target="_blank" rel="noopener">View submitted receipt</a><a href="{{ route('document-payments.proof', [$request, 'download' => 1]) }}">Download receipt</a>@endif</div>
                                     @elseif ($request->payment_status === App\Models\DocumentRequest::PAYMENT_PAID)
                                         <div class="payment-summary is-paid"><span>Payment verified</span><strong>{{ $request->payment_method === App\Models\DocumentRequest::PAYMENT_METHOD_IN_PERSON ? 'Paid in person at the barangay office' : 'GCash reference '.$request->payment_reference }}</strong><small>Verified {{ optional($request->paid_at)->format('M d, Y · h:i A') }}</small></div>
                                     @endif

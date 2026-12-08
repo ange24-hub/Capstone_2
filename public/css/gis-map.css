@@ -32,7 +32,7 @@
 .gis-metric-icon svg { width:20px; height:20px; }
 .gis-metric-blue .gis-metric-icon { background:#eaf2ff; color:#3165a8; }
 .gis-metric-teal .gis-metric-icon { background:#e6f5f0; color:#22806e; }
-.gis-metric-violet .gis-metric-icon { background:#f0ecfb; color:#7660a8; }
+.gis-metric-violet .gis-metric-icon { background:#eaf5f3; color:#166d75; }
 .gis-metric-amber .gis-metric-icon { background:#fff4e3; color:#ac7625; }
 .gis-metric > div { display:grid; gap:4px; min-width:0; }
 .gis-metric-label { color:#587085; font-size:12px; font-weight:600; line-height:1.4; }
@@ -116,7 +116,6 @@
     .gis-tool-copy small { display:none; }
     .gis-tool-count { font-size:9px; padding:3px 5px; }
     .gis-map-card .gis-map-toolbar { padding:14px; }
-    .gis-map-title p { display:none; }
     .gis-map-card .gis-map-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; gap:8px; }
     .gis-map-card #gis-restore-layers { grid-column:1 / -1; }
     .gis-workspace #household-map { height:55vh; min-height:360px; }
@@ -142,7 +141,8 @@
 .gis-legend-group li small { color:#64748b; font-size:11px; }
 .legend-symbol { display:inline-block; flex:0 0 auto; box-sizing:border-box; }
 .legend-dot { width:12px; height:12px; border:1.5px solid #fff; border-radius:50%; box-shadow:0 0 0 1px #64748b; }
-.legend-household { background:#2563eb; }
+.legend-household { background:#15803d; }
+.legend-rbi-review { border:2px solid #15803d; background:#f0fdf4; box-shadow:none; }
 .legend-building-polygon { width:16px; height:12px; border:1px solid #0f766e; }
 .legend-building { background:#14b8a6; }
 .legend-line { width:24px; height:0; border-top:3px solid #172b43; }
@@ -173,6 +173,7 @@
 #household-map .leaflet-control-layers label { display:block; font:13px/1.8 Arial,sans-serif; margin:2px 0; }
 #household-map .leaflet-control-layers input { display:inline-block; width:auto; min-height:0; margin:0 5px 0 0; padding:0; appearance:auto; }
 .gis-popup { min-width:180px; line-height:1.7; overflow-wrap:anywhere; }
+#household-map .gis-confirm-location { display:block; margin:4px 0 8px; padding:6px 12px; border:0; border-radius:6px; background:#15803d; color:white; cursor:pointer; }
 #household-map .gis-popup .gis-location-zoom { display:block; width:100%; margin-top:8px; padding:7px 9px; border:1px solid #2563eb; border-radius:6px; background:#eff6ff; color:#1d4ed8; font-size:12px; font-weight:700; text-align:center; cursor:pointer; }
 #household-map .gis-household-popup .leaflet-popup-content { margin:10px 24px 10px 12px; font-size:12px; }
 #household-map .gis-household-popup .gis-popup { min-width:0; line-height:1.5; }
@@ -185,6 +186,9 @@
 #household-map .gis-household-popup .gis-hazard-result li { margin:3px 0; }
 #household-map .gis-household-popup .gis-hazard-result small { display:block; color:#64748b; font-size:10px; }
 #gis-map-status { margin:0; font-size:14px; color:#526174; }
+.gis-resident-search { padding: 12px 16px; }
+.gis-resident-search ul { padding: 0; list-style: none; }
+.gis-resident-search li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; }
 #gis-retry[hidden] { display:none; }
 @media (max-width:600px) {
     #household-map.large-map { height:65vh; min-height:380px; }

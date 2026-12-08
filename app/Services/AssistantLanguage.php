@@ -36,7 +36,7 @@ class AssistantLanguage
 
     private function detect(string $message): string
     {
-        return preg_match('/\b(?:unsa|unsay|unsaon|asa|ngano|pila|kinsa|kanus.a|pwede|dili|wala|walay|maayong|palihog|palihug|nako|akong|among|imong|ug|og|nga)\b/iu', $message) ? 'ceb' : 'en';
+        return preg_match('/\b(?:unsa|unsay|unsang|unsaon|asa|ngano|pila|kinsa|kanus.a|pwede|dili|wala|walay|maayong|palihog|palihug|nako|akong|among|imong|ug|og|nga)\b/iu', $message) ? 'ceb' : 'en';
     }
 
     public function canonicalQuestion(string $question): string

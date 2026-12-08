@@ -17,6 +17,9 @@ class RbimAssistant
      */
     public function respond(User $user, string $message): array
     {
+        $dataAnswer = app(AssistantDataQuestions::class)->respond($user, $message);
+        if ($dataAnswer !== null) return $dataAnswer;
+
         $boundary = app(AssistantScopeGuard::class)->respond($user, $message);
         if ($boundary !== null) return $boundary;
 
@@ -103,7 +106,7 @@ class RbimAssistant
     private function capabilities(User $user): array
     {
         $reply = match ($user->role) {
-            User::ROLE_MUNICIPAL_LGU => AssistantLanguage::text('I can summarize submitted RBI forms, municipality-wide registry and migration totals, pending secretary approvals, and guide you to municipal dashboards.'),
+            User::ROLE_MUNICIPAL_LGU => AssistantLanguage::text('I can summarize submitted RBI forms, municipality-wide registry and migration totals, pending secretary approvals, and guide you to DILG staff dashboards.'),
             User::ROLE_BARANGAY => AssistantLanguage::text('I can summarize your barangay registry, resident approvals, document requests, RBI forms, and migration records, and guide you to the correct workspace.'),
             default => AssistantLanguage::text('I can explain resident services, show the status of your own document requests, confirm your account details, and guide you around the Resident Portal.'),
         };
@@ -150,7 +153,7 @@ class RbimAssistant
         }
 
         return $this->response(
-            AssistantLanguage::text('Resident document requests are processed by their assigned barangay. Municipal accounts do not open individual resident requests in this RBIM workspace.'),
+            AssistantLanguage::text('Resident document requests are processed by their assigned barangay. DILG staff accounts do not open individual resident requests in this RBIM workspace.'),
             [AssistantLanguage::text('Summarize submitted RBI forms'), AssistantLanguage::text('Show pending secretary approvals')],
             $this->dashboardAction($user)
         );
@@ -174,7 +177,7 @@ class RbimAssistant
                 ->count();
 
             return $this->response(
-                AssistantLanguage::text('There are :count barangay secretary account(s) awaiting Municipal LGU verification.', ['count' => $count]),
+                AssistantLanguage::text('There are :count barangay secretary account(s) awaiting DILG staff verification.', ['count' => $count]),
                 [AssistantLanguage::text('Summarize submitted RBI forms'), AssistantLanguage::text('Summarize the municipal registry')],
                 [['label' => AssistantLanguage::text('Review Secretary Accounts'), 'url' => route('dashboard.municipal').'#secretary-approvals']]
             );
@@ -226,7 +229,7 @@ class RbimAssistant
             : AssistantLanguage::text(' No RBI form is available yet.');
 
         $reply = $user->hasRole(User::ROLE_MUNICIPAL_LGU)
-            ? AssistantLanguage::text('The Municipal LGU has received :count submitted RBI form(s).', ['count' => $submitted])
+            ? AssistantLanguage::text('DILG staff have received :count submitted RBI form(s).', ['count' => $submitted])
             : AssistantLanguage::text('You have :total RBI form(s): :submitted submitted and :drafts draft.', ['total' => $forms->count(), 'submitted' => $submitted, 'drafts' => $drafts]);
 
         return $this->response(
@@ -235,7 +238,7 @@ class RbimAssistant
                 ? [AssistantLanguage::text('Summarize the municipal registry'), AssistantLanguage::text('Show migration totals')]
                 : [AssistantLanguage::text('Summarize our registry'), AssistantLanguage::text('Show migration totals')],
             [[
-                'label' => $user->hasRole(User::ROLE_MUNICIPAL_LGU) ? AssistantLanguage::text('Open Municipal Dashboard') : AssistantLanguage::text('Open RBI Forms'),
+                'label' => $user->hasRole(User::ROLE_MUNICIPAL_LGU) ? AssistantLanguage::text('Open DILG Staff Dashboard') : AssistantLanguage::text('Open RBI Forms'),
                 'url' => $user->hasRole(User::ROLE_MUNICIPAL_LGU) ? route('dashboard.municipal') : route('barangay.rbi-updates.index'),
             ]]
         );
@@ -317,7 +320,7 @@ class RbimAssistant
     private function missingBarangay(User $user): array
     {
         return $this->response(
-            AssistantLanguage::text('Your staff account is not assigned to a barangay, so I cannot retrieve barangay-scoped records. Ask the Municipal LGU administrator to complete the assignment.'),
+            AssistantLanguage::text('Your staff account is not assigned to a barangay, so I cannot retrieve barangay-scoped records. Ask the DILG staff administrator to complete the assignment.'),
             [AssistantLanguage::text('What is my account status?'), AssistantLanguage::text('What can you do?')],
             $this->dashboardAction($user)
         );
@@ -373,7 +376,7 @@ class RbimAssistant
     {
         return match ($user->role) {
             User::ROLE_MUNICIPAL_LGU => [
-                ['label' => 'Municipal Dashboard', 'url' => route('dashboard.municipal')],
+                ['label' => 'DILG Staff Dashboard', 'url' => route('dashboard.municipal')],
                 ['label' => 'New Inhabitant Report', 'url' => route('municipal.barangays.index')],
                 ['label' => 'Migration Monitoring', 'url' => route('migration.dashboard')],
             ],

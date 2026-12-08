@@ -1,5 +1,6 @@
 @include('reports._document-header', [
-    'documentTitle' => 'RECORD OF BARANGAY INHABITANTS BY HOUSEHOLD',
+    'documentTitle' => \App\Models\BarangayRbiUpdate::DOCUMENT_TITLE,
+    'documentLogo' => $reportLogo ?? null,
     'documentBarangay' => $rbiUpdate->barangay_name,
     'documentHousehold' => $page['household_number'] ?? '',
     'documentDate' => $rbiUpdate->accomplishedDate()->format('m/d/Y'),

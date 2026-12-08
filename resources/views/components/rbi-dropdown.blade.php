@@ -1,4 +1,7 @@
 @props(['field', 'value' => '', 'name' => null, 'rowField' => false])
+@pushOnce('scripts', 'rbi-dropdown-controls')
+    @vite('resources/js/app.js')
+@endPushOnce
 @php
     $choices = App\Support\RbiFieldOptions::all()[$field];
     $current = (string) ($value ?? '');

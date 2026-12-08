@@ -5,12 +5,22 @@ namespace App\Services;
 use App\Models\PopulationReportSubmission;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PopulationReportSignatures
 {
     public function savedFor(User $user, ?int $submissionId = null): array
+    {
+        if ($submissionId !== null) return $this->fromSubmission($user, $submissionId);
+        $profiles = SignerDefaults::forUser($user);
+        $saved = [];
+        foreach (SignerDefaults::POPULATION as $key => $slot) {
+            if (isset($profiles[$slot])) $saved[$key] = $profiles[$slot];
+        }
+        return $saved;
+    }
+
+    public function fromSubmission(User $user, ?int $submissionId = null): array
     {
         if (! $user->hasRole(User::ROLE_BARANGAY) || ! $user->barangay_id) return [];
 
@@ -39,19 +49,18 @@ class PopulationReportSignatures
 
     public function capture(Request $request): array
     {
-        $rules = ['signature_source_id' => ['nullable', 'integer', 'min:1', Rule::requiredIf(
-            fn () => $request->boolean('prepared_signature_reuse') || $request->boolean('submitted_signature_reuse')
-        )]];
+        $rules = ['signature_source_id' => ['nullable', 'integer', 'min:1']];
         foreach (['prepared', 'submitted'] as $key) {
             $rules[$key.'_name'] = ['required', 'string', 'max:255'];
             $rules[$key.'_signature_upload'] = ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'];
             $rules[$key.'_signature_data'] = ['nullable', 'string', 'max:2800000'];
+            $rules[$key.'_default_token'] = ['nullable', 'string', 'size:64'];
             $rules[$key.'_signature_reuse'] = ['nullable', 'boolean'];
         }
         $request->validate($rules);
         $result = [];
         $saved = ($request->boolean('prepared_signature_reuse') || $request->boolean('submitted_signature_reuse'))
-            ? $this->savedFor($request->user(), $request->integer('signature_source_id')) : [];
+            ? $this->fromSubmission($request->user(), $request->integer('signature_source_id') ?: null) : [];
         foreach (['prepared'=>'Barangay Secretary', 'submitted'=>'Punong Barangay'] as $key=>$role) {
             $field = $key.'_signature_data';
             $upload = $request->file($key.'_signature_upload');
@@ -59,7 +68,15 @@ class PopulationReportSignatures
             $fail = fn ($message) => throw ValidationException::withMessages([$field=>$message]);
             if ($request->boolean($key.'_signature_reuse')) {
                 if ($upload || $data !== '') $fail('Choose the saved signature or a replacement, not both.');
+                if ($token = $request->input($key.'_default_token')) {
+                    $default = SignerDefaults::forUser($request->user())[SignerDefaults::POPULATION[$key]] ?? null;
+                    if (!$default || !hash_equals($default['token'], $token)) $fail('The saved signature changed. Reload to review it.');
+                    $saved[$key] = $default;
+                } elseif (!$request->filled('signature_source_id')) {
+                    $fail('Review the saved signature before submitting.');
+                }
                 if (! isset($saved[$key])) $fail('No saved '.$role.' signature is available. Please upload or draw one.');
+                if (strcasecmp(trim($request->input($key.'_name')), trim($saved[$key]['name'])) !== 0) $fail('Draw or upload a signature for the new printed name.');
                 $result[$key] = ['name' => trim($request->input($key.'_name')),
                     'image' => $saved[$key]['image'], 'method' => $saved[$key]['method']];
                 continue;
@@ -77,23 +94,8 @@ class PopulationReportSignatures
                 || $info[0]>3000 || $info[1]>2000 || $info[0]<10 || $info[1]<10) {
                 $fail('Use a valid PNG/JPG signature up to 2 MB and 3000 × 2000 pixels.');
             }
-            $source = @imagecreatefromstring($bytes);
-            if (! $source) $fail('Could not read the signature image. Please try again.');
-            // I-normalize sa PNG; dili i-save ang arbitrary uploaded file o metadata.
-            $scale = min(1, 900/$info[0], 300/$info[1]);
-            $width = max(1, (int) round($info[0]*$scale)); $height = max(1, (int) round($info[1]*$scale));
-            $image = imagecreatetruecolor($width, $height);
-            imagefill($image, 0, 0, imagecolorallocate($image, 255, 255, 255));
-            imagecopyresampled($image, $source, 0, 0, 0, 0, $width, $height, $info[0], $info[1]);
-            $ink = 0; $minX=$width; $maxX=0; $minY=$height; $maxY=0;
-            for ($y=0; $y<$height; $y++) for ($x=0; $x<$width; $x++) {
-                $color = imagecolorat($image, $x, $y);
-                if ((($color>>16)&255)<220 || (($color>>8)&255)<220 || ($color&255)<220) {
-                    $ink++; $minX=min($minX,$x); $maxX=max($maxX,$x); $minY=min($minY,$y); $maxY=max($maxY,$y);
-                }
-            }
-            if ($ink<40 || $maxX-$minX<8 || $maxY-$minY<4) $fail('The '.$role.' signature appears blank or incomplete. Please sign again.');
-            ob_start(); imagepng($image); $png = ob_get_clean();
+            $png = SignatureImage::frame($bytes, true);
+            if ($png === null) $fail('The '.$role.' signature appears blank or incomplete. Please sign again.');
             $result[$key] = ['name'=>trim($request->input($key.'_name')), 'image'=>'data:image/png;base64,'.base64_encode($png),
                 'method'=>$upload ? 'uploaded_image' : 'drawn_signature'];
         }

@@ -1,7 +1,7 @@
 (() => {
     document.querySelectorAll('[data-signature-field]').forEach(field => {
         const canvas = field.querySelector('canvas');
-        const input = field.querySelector('input[type="hidden"]');
+        const input = field.querySelector('[data-signature-pad] input[type="hidden"]');
         const upload = field.querySelector('[data-signature-upload]');
         const preview = field.querySelector('[data-upload-preview]');
         const context = canvas.getContext('2d');
@@ -23,6 +23,7 @@
         };
         const clearUpload = () => {
             upload.value = '';
+            upload.setCustomValidity('');
             if (previewUrl) URL.revokeObjectURL(previewUrl);
             previewUrl = undefined;
             preview.removeAttribute('src');
@@ -61,15 +62,25 @@
             clearDrawing();
             clearUpload();
         });
-        upload.addEventListener('change', () => {
+        upload.addEventListener('change', async () => {
             if (previewUrl) URL.revokeObjectURL(previewUrl);
             previewUrl = undefined;
             preview.hidden = true;
             preview.removeAttribute('src');
+            upload.setCustomValidity('');
             const file = upload.files[0];
             if (!file) return;
             clearDrawing();
-            previewUrl = URL.createObjectURL(file);
+            try {
+                const processed = await window.previewSignature(field, file);
+                if (upload.files[0] !== file) return;
+                previewUrl = URL.createObjectURL(processed);
+            } catch (error) {
+                if (upload.files[0] !== file) return;
+                upload.setCustomValidity(error.message);
+                upload.reportValidity();
+                return;
+            }
             preview.src = previewUrl;
             preview.hidden = false;
         });

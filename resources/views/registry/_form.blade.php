@@ -100,7 +100,7 @@
         </div>
         <div>
             <label for="relationship_to_head">Relationship to head</label>
-            <input id="relationship_to_head" name="relationship_to_head" type="text" value="{{ old('relationship_to_head', $inhabitant->relationship_to_head ?? '') }}">
+            <x-rbi-dropdown field="relationship" id="relationship_to_head" name="relationship_to_head" :value="old('relationship_to_head', $inhabitant->relationship_to_head ?? '')" />
         </div>
         <div>
             <label for="sex">Sex</label>

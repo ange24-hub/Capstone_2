@@ -14,8 +14,12 @@ class AssistantGuide
 
     public static function questionGroups(User $user): array
     {
-        return [['label' => AssistantLanguage::text('Quick questions'), 'questions' => self::summaryQuestions($user)],
-            ...AssistantKnowledgeBase::questionGroups($user)];
+        $groups = [['label' => AssistantLanguage::text('Quick questions'), 'questions' => self::summaryQuestions($user)]];
+        $questions = AssistantDataQuestions::questions($user);
+        if ($questions) {
+            $groups[] = ['label' => AssistantLanguage::text('Questions about current records'), 'questions' => $questions];
+        }
+        return [...$groups, ...AssistantKnowledgeBase::questionGroups($user)];
     }
 
     private static function summaryQuestions(User $user): array
@@ -39,7 +43,7 @@ class AssistantGuide
         if (preg_match('/\b(concerns?|reklamo|complaints?)\b/u', $q)) {
             $municipal = $user->hasRole(User::ROLE_MUNICIPAL_LGU);
             $permitted = $municipal || ($user->isApproved() && $user->barangay_id);
-            return ['reply' => AssistantLanguage::text('Residents can submit a service concern with an optional photo or PDF, track its status, and add information through My Concerns. Barangay staff review concerns, record public updates, and keep separate staff-only notes. Local AI can suggest a category for staff review; it does not decide urgency or resolution. Municipal Concern Insights shows aggregate counts. This inbox is not for emergency response.'),
+            return ['reply' => AssistantLanguage::text('Residents can submit a service concern with an optional photo or PDF, track its status, and add information through My Concerns. Barangay staff review concerns, record public updates, and keep separate staff-only notes. DILG staff Concern Insights shows aggregate counts. This inbox is not for emergency response.'),
                 'scope' => AssistantLanguage::text('RBIM system only'), 'suggestions' => ['What can I ask?'],
                 'actions' => $permitted ? [['label' => $municipal ? AssistantLanguage::text('Concern Insights') : AssistantLanguage::text('Open Concerns'), 'url' => route($municipal ? 'concerns.summary' : 'concerns.index')]] : []];
         }
@@ -78,7 +82,7 @@ class AssistantGuide
         } elseif ($how && preg_match('/\b(migration|migrasyon|net change)\b/u', $q)) {
             $reply = AssistantLanguage::text('Migration reports summarize recorded move-in and move-out events by movement date. Net change is in-migration minus out-migration. These are event counts, not necessarily unique people. A temporary stay for work or school should not automatically be treated as a recorded transfer; barangay staff must verify the residence information before encoding a movement.');
         } elseif ($how && preg_match('/\b(pdf|download|report)\b/u', $q)) {
-            $reply = AssistantLanguage::text('Authorized barangay and municipal staff can open Population Reports or Migration Reports, select the available filters, and choose Download PDF. The PDF uses stored records. Ask for a population or migration summary here to get the report links.');
+            $reply = AssistantLanguage::text('Authorized barangay and DILG staff can open Population Reports or Migration Reports, select the available filters, and choose Download PDF. The PDF uses stored records. Ask for a population or migration summary here to get the report links.');
         }
         if ($reply === null) return null;
 

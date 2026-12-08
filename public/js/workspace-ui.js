@@ -36,7 +36,7 @@
             const hint = document.createElement('p');
             hint.className = 'portal-table-hint';
             hint.id = uniqueId('table-help');
-            hint.textContent = 'Scroll horizontally to view all columns. Use the arrow keys when the table is focused.';
+            hint.textContent = 'Scroll sideways for more columns.';
             hint.hidden = true;
             wrapper.before(hint);
             const syncOverflow = () => {

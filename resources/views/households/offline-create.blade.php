@@ -75,6 +75,7 @@
         <div class="step-heading"><span class="step-number" aria-hidden="true">2</span><h2 id="location-title">Capture location and save</h2></div>
         <button type="button" id="locationButton">Get current location</button>
         <div id="locationStatus" role="status" aria-live="polite"></div>
+        <p id="householdDistance" role="status"></p>
         <details>
             <summary>Location details</summary>
             <div class="coordinates">
@@ -169,6 +170,7 @@
 
     function selectHousehold(record) {
         selectedHousehold = record;
+        showHouseholdDistance();
         document.getElementById('household_number').value = record.household_number;
         document.getElementById('household_name').value = record.name;
         document.getElementById('householdSuggestions').replaceChildren();
@@ -177,6 +179,7 @@
 
     function matchHouseholdName() {
         selectedHousehold = null;
+        showHouseholdDistance();
         document.getElementById('household_number').value = '';
         const suggestions = document.getElementById('householdSuggestions');
         suggestions.replaceChildren();
@@ -190,6 +193,7 @@
         const exact = records.filter(record => record.search_names.some(alias => normalizeName(alias) === name));
         if (exact.length && new Set(exact.map(record => record.household_id)).size === 1) {
             selectedHousehold = exact[0];
+            showHouseholdDistance();
             document.getElementById('household_number').value = exact[0].household_number;
             document.getElementById('registryStatus').textContent = 'Consolidated household ' + exact[0].household_number + ' · Barangay ' + registryCatalog.barangay_name;
             return;
@@ -204,6 +208,28 @@
             button.addEventListener('click', () => selectHousehold(record));
             suggestions.appendChild(button);
         });
+    }
+
+    function showHouseholdDistance() {
+        const output = document.getElementById('householdDistance');
+        output.textContent = '';
+        if (!locationCapturedAt || !selectedHousehold) return;
+        const { latitude, longitude } = selectedHousehold;
+        if (latitude == null || longitude == null || latitude === '' || longitude === ''
+            || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))
+            || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+            output.textContent = 'No saved pin available for comparison.';
+            return;
+        }
+        const radians = degrees => degrees * Math.PI / 180;
+        const capturedLat = radians(Number(document.getElementById('latitude').value));
+        const savedLat = radians(latitude);
+        const deltaLng = radians(Number(document.getElementById('longitude').value) - longitude);
+        const haversine = Math.sin((capturedLat - savedLat) / 2) ** 2
+            + Math.cos(savedLat) * Math.cos(capturedLat) * Math.sin(deltaLng / 2) ** 2;
+        const meters = 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, haversine)));
+        output.textContent = `Distance from the saved household pin: ${meters.toFixed(1)} m.`
+            + (meters > 3 ? ' Over 3 m away. Check the household and GPS accuracy before saving.' : '');
     }
 
     async function loadConsolidatedLookup() {
@@ -497,6 +523,7 @@
                 });
                 locationCapturedAt = null;
                 selectedHousehold = null;
+                showHouseholdDistance();
                 document.getElementById('householdSuggestions').replaceChildren();
                 locationStatus.innerHTML = '';
                 saveButton.disabled = false;
@@ -575,6 +602,7 @@
             ['latitude', 'longitude', 'accuracy'].forEach((id) => {
                 document.getElementById(id).value = '';
             });
+            showHouseholdDistance();
 
             if (!navigator.geolocation) {
                 locationStatus.innerHTML =
@@ -620,6 +648,7 @@
                     ).value =
                         accuracy.toFixed(2) +
                         ' meters';
+                    showHouseholdDistance();
 
                     if (accuracy <= 10) {
 
@@ -687,7 +716,7 @@
 
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/service-worker.js?v={{ filemtime(public_path('service-worker.js')) }}').catch(console.error);
+            navigator.serviceWorker.register("/service-worker.js?v={{ filemtime(public_path('service-worker.js')) }}").catch(console.error);
         });
     }
 

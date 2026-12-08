@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\RbimAssistant;
+use App\Services\AssistantDataQuestions;
 use App\Services\AssistantFollowUp;
 use App\Services\AssistantLanguage;
 use App\Services\AssistantIntentInterpreter;
@@ -39,7 +40,8 @@ class AssistantController extends Controller
             } else {
                 $message = $normalizer->normalize($languages->canonicalQuestion($selection['question']));
                 $question = $followUp->resolve($message, $validated['previous_question'] ?? null);
-                $answer = app(AssistantScopeGuard::class)->respond($request->user(), $question)
+                $answer = app(AssistantDataQuestions::class)->respond($request->user(), $question)
+                    ?? app(AssistantScopeGuard::class)->respond($request->user(), $question)
                     ?? app(\App\Services\AssistantHazardSummary::class)->respond($request->user(), $question)
                     ?? app(\App\Services\AssistantPopulationNames::class)->respond($request->user(), $question)
                     ?? app(\App\Services\AssistantKnowledgeBase::class)->respond($request->user(), $question)

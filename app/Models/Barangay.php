@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRbiLogo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Barangay extends Model
 {
     use HasFactory;
+    use HasRbiLogo;
 
     public const MUNICIPALITY = 'Tomas Oppus';
 
@@ -69,6 +71,17 @@ class Barangay extends Model
         'gcash_enabled' => 'boolean',
         'gcash_approved_at' => 'datetime',
     ];
+
+    public function rbiSignerDefaults(): array
+    {
+        $reports = BarangayRbiUpdate::where('barangay_name', $this->name)
+            ->orderByDesc('reporting_month')->orderByDesc('id');
+
+        return [
+            'certified_by' => (clone $reports)->where('certified_by', '<>', '')->value('certified_by') ?? $this->secretary_name,
+            'attested_by' => (clone $reports)->where('attested_by', '<>', '')->value('attested_by') ?? $this->punong_barangay_name,
+        ];
+    }
 
     public function gcashIsReady(): bool
     {

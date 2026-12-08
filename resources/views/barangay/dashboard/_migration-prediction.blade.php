@@ -2,14 +2,17 @@
         @include('barangay.dashboard._report-history-evaluation', ['evaluation' => $reportHistoryEvaluation])
     @endif
     <section id="migration-forecast" aria-labelledby="migration-forecast-title"><div class="statistical-section-heading"><div>
-        <h2 id="migration-forecast-title">Monthly migration</h2><p>Forecast for <strong>{{ $targetLabel }}</strong></p></div>
+        <h2 id="migration-forecast-title">Monthly migration</h2><p>Native PHP · Forecast for <strong>{{ $targetLabel }}</strong></p></div>
         <span class="statistical-status {{ $allSaved ? '' : 'is-waiting' }}">{{ $allSaved ? 'Forecasts saved' : 'Preview' }}</span></div>
     <div class="statistical-cards">
     @foreach(['in'=>'In-migration', 'out'=>'Out-migration'] as $type=>$label)
         @php($forecast=$forecasts[$type]) @php($accuracy=$accuracies[$type])
         <article class="statistical-card statistical-migration-card {{ $type==='in' ? 'is-in' : 'is-out' }}"><div class="statistical-migration-heading"><span class="statistical-direction {{ $type==='in' ? 'is-in' : 'is-out' }}">{{ $type==='in' ? '↘' : '↗' }}</span><h3>{{ $label }}</h3>
             <strong class="statistical-estimate statistical-heading-value" aria-label="Predicted {{ $label }}: {{ number_format($forecast['predicted_value'], 2) }}">{{ number_format($forecast['predicted_value'], 2) }}</strong></div>
-            <p class="statistical-method-label">{{ $forecast['method']==='weighted_moving_average' ? 'Based on verified monthly history' : 'Population-based assumption' }}</p>
+            <p class="statistical-method-label">{{ match($forecast['method']) { 'seasonal_mean' => 'Seasonal + Mean · Verified monthly history', 'weighted_moving_average' => 'WMA · Verified monthly history', default => 'Population-based assumption · Awaiting verified history' } }}</p>
+            @if(($forecast['preferred_method'] ?? null) === 'seasonal_mean' && $forecast['method'] !== 'seasonal_mean')
+                <p class="statistical-chart-value">Seasonal + Mean needs 12 consecutive verified months; {{ $forecast['available_verified_months'] ?? count($forecast['history']) }} available.</p>
+            @endif
             @include('barangay.dashboard._prediction-chart', [
                 'chartId' => 'migration-'.$type.'-trend', 'chartTitle' => $label.' trend',
                 'chartRows' => $migrationCharts[$type],
@@ -17,7 +20,7 @@
                     ? 'Tap a point for values'
                     : 'Wala pay verified actual data',
             ])
-            <details class="statistical-details"><summary>Details &amp; accuracy</summary>
+            <details class="statistical-details"><summary>Method &amp; forecast error</summary>
             <div class="statistical-card-meta">
                 <span><b>{{ count($forecast['history']) }}</b> verified months</span>
                 <span>History cutoff <b>{{ \Illuminate\Support\Carbon::createFromFormat('!Y-m', $forecast['data_through'])->format('M Y') }}</b></span>
@@ -27,14 +30,15 @@
             @if($forecast['method']==='population_baseline')
                 <p>{{ $forecast['population'] }} active residents × {{ number_format($forecast['baseline_rate']*100, 3) }}%. Population assumption kay kulang pa sa 3 verified months.</p>
                 @if($forecast['population']===0)<p>Walay active residents. Ang zero estimate dili verified zero migration.</p>@endif
+            @elseif($forecast['method']==='seasonal_mean')
+                <p>50% same month last year + 50% mean of {{ count($forecast['history']) }} verified months. Target is {{ $forecast['horizon_months'] }} months after the history cutoff.</p>
             @else
                 <p>Weighted moving average · weights {{ implode(', ', $forecast['weights']) }}, oldest to newest.</p>
             @endif
             <p>{{ $forecast['saved_at'] ? 'Saved '.\Illuminate\Support\Carbon::parse($forecast['saved_at'])->timezone(config('migration_forecast.timezone'))->format('M d, Y · g:i A') : 'Preview only. Save before the target month for later evaluation.' }}</p>
-            <p>Accuracy: {{ $accuracy['mape']===null ? 'not yet measurable' : number_format($accuracy['mape'],2).'% MAPE' }}.</p>
-            <p>Kinahanglan ang na-save nga forecast ug confirmed actual count aron masukod ang accuracy.</p>
+            <p>Save before the target month; confirm actual counts after it ends.</p>
             <dl><dt>MAPE (error)</dt><dd>{{ $accuracy['mape']===null ? 'Awaiting verified results' : number_format($accuracy['mape'],2).'%' }}</dd>
-                <dt>100 − MAPE score</dt><dd>{{ $accuracy['accuracy_rate']===null ? 'Not yet measurable' : number_format($accuracy['accuracy_rate'],2).'%' }}</dd>
+                <dt>Verified test months</dt><dd>{{ $accuracy['evaluated_months'] }}</dd>
                 <dt>Eligible MAPE months</dt><dd>{{ $accuracy['mape_months'] }}</dd>
                 <dt>Zero-actual months excluded from MAPE</dt><dd>{{ $accuracy['zero_actual_months'] }}</dd>
                 <dt>MAE / RMSE (including confirmed zeros)</dt><dd>{{ $accuracy['mae']===null ? 'Not yet measurable' : number_format($accuracy['mae'],2).' / '.number_format($accuracy['rmse'],2) }}</dd>
@@ -72,12 +76,12 @@
         </tbody></table></div>
     </details>
     <details class="statistical-card statistical-operations" id="saved-forecasts" @if(request()->has('page') || $reviewError) open @endif><summary>Saved forecasts <span class="statistical-count">{{ $logs->total() }}</span></summary><p>Actual counts appear after month verification.</p>
-        <div class="statistical-table"><table><thead><tr><th>Month</th><th>Type</th><th>Issued</th><th>Method</th><th>Predicted</th><th>Verified actual</th><th>Month score</th><th>Review</th></tr></thead><tbody>
+        <div class="statistical-table"><table><thead><tr><th>Month</th><th>Type</th><th>Issued</th><th>Method</th><th>Predicted</th><th>Verified actual</th><th>Month error</th><th>Review</th></tr></thead><tbody>
         @forelse($logs as $log)
             @php($check=$logChecks[$log->id])
             <tr><td>{{ $log->log_month }}</td><td>{{ strtoupper($log->migration_type) }}</td><td>{{ $log->issued_at?->format('Y-m-d H:i') }}</td><td>{{ str_replace('_',' ',$log->method) }}</td>
                 <td>{{ number_format($log->predicted_value,4) }}</td><td>{{ $check['verified'] ? $check['count'] : 'Pending / recheck' }}</td>
-                <td>{{ $check['verified'] && $log->accuracy_rate!==null ? number_format($log->accuracy_rate,2).'%' : 'N/A' }}</td>
+                <td>{{ $check['verified'] && $log->accuracy_rate!==null ? number_format(100 - $log->accuracy_rate,2).'%' : 'N/A' }}</td>
                 <td>@if($log->log_month < now(config('migration_forecast.timezone'))->format('Y-m'))@include('barangay.dashboard._confirm-statistical-month',['month'=>$check,'type'=>$log->migration_type])@endif</td></tr>
         @empty<tr><td colspan="8">Wala pay saved forecasts. Walay fabricated historical predictions o accuracy.</td></tr>@endforelse
         </tbody></table></div>{{ $logs->appends(['barangay_id'=>$barangay->id])->links() }}

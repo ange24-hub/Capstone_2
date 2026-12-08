@@ -8,12 +8,16 @@
     @php($isBiasong = $registryBarangay?->name === 'Biasong')
     @php($usesFamilyNewInhabitants = $registryBarangay !== null)
     @php($isDedicatedRegistryPage = request()->routeIs('barangay.registry.*'))
+    @php($isResidentRegistry = request()->routeIs('barangay.registry.active'))
     @php($editThroughRbi = auth()->user()->hasRole(App\Models\User::ROLE_BARANGAY) && request('source') && !in_array(request('sheet'), ['deceased', 'new-inhabitants'], true))
     @php($registryFilterRoute = request()->routeIs('barangay.registry.new-inhabitants') ? 'barangay.registry.new-inhabitants' : (request()->routeIs('barangay.registry.deceased') ? 'barangay.registry.deceased' : (request()->routeIs('barangay.registry.active') ? 'barangay.registry.active' : 'registry.index')))
-    <section class="panel registry-workspace registry-color-workspace rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6 grid gap-6 {{ $isDedicatedRegistryPage ? 'registry-workspace-dedicated' : '' }}">
+    <section class="panel registry-workspace registry-color-workspace rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6 grid gap-6 {{ $isDedicatedRegistryPage ? 'registry-workspace-dedicated' : '' }} {{ $isResidentRegistry ? 'resident-registry' : '' }}">
         <div class="page-head flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-            <x-workspace-heading icon="users"><div class="page-kicker text-xs font-semibold uppercase tracking-widest text-blue-700">{{ request()->routeIs('barangay.registry.new-inhabitants') ? 'Monthly Reporting' : (request()->routeIs('barangay.registry.deceased') ? 'Historical Records' : (request()->routeIs('barangay.registry.active') ? 'Community Records' : (request('source') ?: 'Central Registry'))) }}</div>
-                <h1>{{ request()->routeIs('barangay.registry.new-inhabitants') ? 'New Inhabitants' : (request()->routeIs('barangay.registry.deceased') ? 'Deceased Records' : (request()->routeIs('barangay.registry.active') ? ($isBiasong ? 'Resident Registry' : 'Consolidated / All Registered') : ($registryBarangay ? 'Barangay '.$registryBarangay->name.' RBI Data' : 'Multi-Barangay Registry'))) }}</h1>
+            <x-workspace-heading icon="users">
+                @unless($isResidentRegistry)
+                    <div class="page-kicker text-xs font-semibold uppercase tracking-widest text-blue-700">{{ request()->routeIs('barangay.registry.new-inhabitants') ? 'Monthly Reporting' : (request()->routeIs('barangay.registry.deceased') ? 'Historical Records' : (request('source') ?: 'Central Registry')) }}</div>
+                @endunless
+                <h1>{{ request()->routeIs('barangay.registry.new-inhabitants') ? 'New Inhabitants' : (request()->routeIs('barangay.registry.deceased') ? 'Deceased Records' : ($isResidentRegistry ? 'Resident Registry' : ($registryBarangay ? 'Barangay '.$registryBarangay->name.' RBI Data' : 'Multi-Barangay Registry'))) }}</h1>
                 @if($registryBarangay)<p>Barangay {{ $registryBarangay->name }}</p>@endif
             </x-workspace-heading>
         </div>
@@ -22,31 +26,35 @@
             <div class="success rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">{{ session('status') }}</div>
         @endif
 
-        @if(request()->routeIs('barangay.registry.active') && ! $isBiasong)
-            <div class="toolbar registry-scope-actions flex flex-wrap items-end gap-3">
-                <a class="button" href="{{ route('barangay.residence.index') }}">Living in Barangay</a>
-                <a class="button secondary-button" href="{{ route('barangay.residence.index', ['scope'=>'living_elsewhere']) }}">Registered, Living Elsewhere</a>
-                <a class="button secondary-button" href="{{ route('barangay.residence.index', ['scope'=>'unconfirmed']) }}">Residence Needs Confirmation</a>
-                <a class="button secondary-button" href="{{ route('barangay.registry.download', ['scope' => 'consolidated']) }}">Download Consolidated Excel</a>
-            </div>
-        @endif
-
-        @if(request()->routeIs('barangay.registry.active'))
-            <details class="registry-print-options">
-                <summary>Print or download registry</summary>
-                <div class="toolbar flex flex-wrap items-end gap-3">
-                    <a class="button secondary-button" href="{{ route('barangay.registry.print', ['scope' => 'consolidated']) }}" target="_blank" rel="noopener">Print Consolidated</a>
-                    @if($isBiasong)
+        @if($isResidentRegistry)
+            <div class="resident-registry-controls">
+                @unless($isBiasong)
+                    <nav class="registry-view-links" aria-label="Residence records">
+                        <span aria-current="page">All registered</span>
+                        <a href="{{ route('barangay.residence.index') }}">Living in Barangay</a>
+                        <a href="{{ route('barangay.registry.moved-out') }}">Moved out</a>
+                        <a href="{{ route('barangay.residence.index', ['scope' => 'unconfirmed']) }}">Residence Needs Confirmation</a>
+                    </nav>
+                @endunless
+                <details class="registry-print-options">
+                    <summary>Print or download registry</summary>
+                    <div class="toolbar flex flex-wrap items-end gap-3">
+                        <a class="button secondary-button" href="{{ route('barangay.registry.print', ['scope' => 'consolidated']) }}" target="_blank" rel="noopener">Print Consolidated</a>
                         <a class="button secondary-button" href="{{ route('barangay.registry.download', ['scope' => 'consolidated']) }}">Download Consolidated Excel</a>
-                    @endif
-                    @unless($isBiasong)
-                        <a class="button secondary-button" href="{{ route('barangay.registry.print', ['scope' => 'registered']) }}" target="_blank" rel="noopener">Print Living in Barangay</a>
-                        <a class="button secondary-button" href="{{ route('barangay.registry.download', ['scope' => 'registered']) }}">Download Living in Barangay Excel</a>
-                        <a class="button secondary-button" href="{{ route('barangay.registry.print', ['scope' => 'living_elsewhere']) }}" target="_blank" rel="noopener">Print Living Elsewhere</a>
-                        <a class="button secondary-button" href="{{ route('barangay.registry.download', ['scope' => 'living_elsewhere']) }}">Download Living Elsewhere Excel</a>
-                    @endunless
-                </div>
-            </details>
+                        @unless($isBiasong)
+                            <a class="button secondary-button" href="{{ route('barangay.registry.print', ['scope' => 'registered']) }}" target="_blank" rel="noopener">Print Living in Barangay</a>
+                            <a class="button secondary-button" href="{{ route('barangay.registry.download', ['scope' => 'registered']) }}">Download Living in Barangay Excel</a>
+                        @endunless
+                    </div>
+                </details>
+                @unless($isBiasong)
+                    <form class="registry-submit-snapshot" method="POST" action="{{ route('barangay.registry-submissions.store') }}" onsubmit="return confirm('Submit a read-only snapshot of all active registered inhabitants to Municipal DILG/Admin?')">
+                        @csrf
+                        <input type="hidden" name="scope" value="registered">
+                        <button class="button secondary-button" type="submit">Submit registry to Municipal DILG/Admin</button>
+                    </form>
+                @endunless
+            </div>
         @endif
 
         @unless(request('source'))
@@ -60,7 +68,9 @@
             <div class="workflow-head registry-records-heading flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
                 <div>
                     <h2 class="section-title text-lg font-semibold text-slate-900">{{ $isDedicatedRegistryPage ? match(request('sheet')) { 'deceased' => 'Deceased resident records', 'new-inhabitants' => 'Monthly new inhabitant report', default => 'Consolidated household records' } : (request('source') ? request('source').' — '.match(request('sheet')) { 'deceased' => 'Deceased', 'new-inhabitants' => 'New Inhabitants', default => 'Active Household' } : 'Registry Records') }}</h2>
-                    <p>{{ number_format(match(request('sheet')) { 'deceased' => $deceasedRecords->count(), 'new-inhabitants' => $newInhabitantRecords->count(), default => $inhabitants->total() }) }} records</p>
+                    @unless($isResidentRegistry)
+                        <p>{{ number_format(match(request('sheet')) { 'deceased' => $deceasedRecords->count(), 'new-inhabitants' => $newInhabitantRecords->count(), default => $inhabitants->total() }) }} records</p>
+                    @endunless
                     @if (request('source') && ! $isDedicatedRegistryPage)
                         <div class="rbi-sheet-tabs">
                             <a class="button {{ request('sheet') !== 'deceased' ? '' : 'secondary-button' }}" href="{{ route('registry.index', ['source' => request('source')]) }}">Active Household</a>
@@ -69,7 +79,7 @@
                         </div>
                     @endif
                 </div>
-                <form class="toolbar compact-toolbar registry-records-filter flex flex-wrap items-end gap-3" method="GET" action="{{ route($registryFilterRoute) }}">
+                <form class="toolbar compact-toolbar registry-records-filter flex flex-wrap items-end gap-3" method="GET" action="{{ route($registryFilterRoute) }}{{ $isResidentRegistry ? '#registry-records' : '' }}">
                     @if (request('source') && ! $isDedicatedRegistryPage)<input type="hidden" name="source" value="{{ request('source') }}">@endif
                     @if (request('sheet') && ! $isDedicatedRegistryPage)<input type="hidden" name="sheet" value="{{ request('sheet') }}">@endif
                     @unless($isDedicatedRegistryPage)<select name="barangay_id" aria-label="Filter by barangay">
@@ -79,27 +89,26 @@
                         @endforeach
                     </select>@endunless
                     <input name="search" type="search" value="{{ request('search') }}" placeholder="Search name or household" aria-label="Search registry">
-                    <button type="submit" class="secondary-button">Filter</button>
+                    <button type="submit" class="{{ $isResidentRegistry ? 'button' : 'secondary-button' }}">{{ $isResidentRegistry ? 'Search' : 'Filter' }}</button>
+                    @if($isResidentRegistry && request()->filled('search'))
+                        <a class="registry-clear-search" href="{{ route($registryFilterRoute) }}#registry-records">Clear search</a>
+                    @endif
                 </form>
             </div>
 
+            @if($isResidentRegistry)
+                <dl class="registry-totals">
+                    <div><dt>{{ request()->filled('search') ? 'Matching residents' : 'Registered residents' }}</dt><dd>{{ number_format($inhabitants->total()) }}</dd></div>
+                    <div><dt>{{ request()->filled('search') ? 'Households in results' : 'Households in this report' }}</dt><dd>{{ number_format($reportHouseholdCount) }}</dd></div>
+                </dl>
+            @endif
             @if ((request('sheet') === 'deceased' && $deceasedRecords->isEmpty()) || (request('sheet') === 'new-inhabitants' && !$usesFamilyNewInhabitants && $newInhabitantRecords->isEmpty()) || (!in_array(request('sheet'), ['deceased', 'new-inhabitants'], true) && $inhabitants->isEmpty()))
-                <p>No records found.</p>
+                <p class="registry-empty">{{ $isResidentRegistry && request()->filled('search') ? 'No residents match your search.' : 'No records found.' }}</p>
             @else
-                @if(request()->routeIs('barangay.registry.active') && ! $isBiasong)
-                    <div class="registry-table-summary">
-                        <h3>Consolidated household record of barangay inhabitants (RBI)</h3>
-                        <p class="text-center text-sm font-semibold">Households in this report: {{ number_format($reportHouseholdCount) }}</p>
-                        <dl>
-                            <div><dt>Region</dt><dd>VIII</dd></div>
-                            <div><dt>Province</dt><dd>Southern Leyte</dd></div>
-                            <div><dt>Municipality</dt><dd>Tomas Oppus</dd></div>
-                            <div><dt>Barangay</dt><dd>{{ $registryBarangay?->name }}</dd></div>
-                            <div><dt>Residents</dt><dd>{{ number_format($inhabitants->total()) }}</dd></div>
-                        </dl>
-                    </div>
+                @if($isResidentRegistry)
+                    <p id="registry-scroll-help" class="registry-scroll-help">Scroll sideways for more columns and row actions.</p>
                 @endif
-                <div tabindex="0" role="region" aria-label="Resident records; scroll horizontally for all columns" class="table-wrap w-full overflow-x-auto rounded-xl border border-slate-200 {{ request('source') ? 'rbi-source-table' : '' }} {{ request('source') && request('sheet') !== 'new-inhabitants' ? 'registry-document-table' : '' }}">
+                <div tabindex="0" role="region" aria-label="Resident records; scroll horizontally for all columns" @if($isResidentRegistry) aria-describedby="registry-scroll-help" @endif class="table-wrap w-full overflow-x-auto rounded-xl border border-slate-200 {{ request('source') ? 'rbi-source-table' : '' }} {{ request('source') && request('sheet') !== 'new-inhabitants' ? 'registry-document-table' : '' }}">
                     <fieldset @disabled($editThroughRbi) class="min-w-0 border-0 p-0">
                     <table @if(!in_array(request('sheet'), ['deceased', 'new-inhabitants'], true) && !$isBiasong) class="rbi-compact-household-columns" @endif>
                         @if(!in_array(request('sheet'), ['deceased', 'new-inhabitants'], true) && !$isBiasong)
@@ -167,7 +176,7 @@
                                     <td><input form="{{ $rowForm }}" name="last_name" value="{{ $record->last_name }}" required aria-label="Last name"></td>
                                     <td><input form="{{ $rowForm }}" name="first_name" value="{{ $record->first_name }}" required aria-label="First name"></td>
                                     <td><input form="{{ $rowForm }}" name="middle_name" value="{{ $record->middle_name }}" aria-label="Middle name"></td>
-                                    <td><input form="{{ $rowForm }}" name="relationship_to_head" value="{{ $record->relationship_to_head }}" aria-label="Relationship"></td>
+                                    <td><x-rbi-dropdown field="relationship" form="{{ $rowForm }}" name="relationship_to_head" :value="$record->relationship_to_head" /></td>
                                     <td><input form="{{ $rowForm }}" name="purok" value="{{ $record->purok }}" aria-label="Purok"></td>
                                     <td><input form="{{ $rowForm }}" name="birth_place" value="{{ $record->birth_place }}" aria-label="Place of birth"></td>
                                     <td><input form="{{ $rowForm }}" name="birth_date" type="date" value="{{ optional($record->birth_date)->format('Y-m-d') }}" aria-label="Date of birth"></td>

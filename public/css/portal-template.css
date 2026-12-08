@@ -435,7 +435,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .population-operation-icon svg { width: 20px; height: 20px; }
 .population-operation-icon.amber { color: #aa791e; background: #fbf0db; }
 .population-operation-icon.teal { color: #22876e; background: #e7f4ed; }
-.population-operation-icon.violet { color: #8262b6; background: #f0ecf9; }
+.population-operation-icon.violet { color: #166d75; background: #eaf5f3; }
 .population-operation-copy { min-width: 0; }
 .population-operation-copy small { display: block; color: #294a60; font-size: 14px; font-weight: 600; line-height: 1.4; }
 .population-operation-copy > span { display: block; color: #526b7b; font-size: 12px; margin-top: 3px; }
@@ -512,7 +512,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .brgy-quick-links > a { background: var(--tool-surface); color: var(--tool-ink); }
 .brgy-quick-links > a:nth-child(1) { --tool-surface: #edf8f3; --tool-ink: #276c58; --tool-icon: #d6eee2; --tool-hover: #e0f2e9; border-radius: 11px 0 0 11px; }
 .brgy-quick-links > a:nth-child(2) { --tool-surface: #eef4fd; --tool-ink: #345e93; --tool-icon: #dce8fa; --tool-hover: #e2ecfc; }
-.brgy-quick-links > a:nth-child(3) { --tool-surface: #f5f0fb; --tool-ink: #70519c; --tool-icon: #e9dff6; --tool-hover: #ede4f8; border-radius: 0 11px 11px 0; }
+.brgy-quick-links > a:nth-child(3) { --tool-surface: #eaf5f3; --tool-ink: #166d75; --tool-icon: #daece9; --tool-hover: #eaf5f3; border-radius: 0 11px 11px 0; }
 .brgy-quick-links .brgy-tool-icon { color: var(--tool-ink); background: var(--tool-icon); }
 .brgy-quick-links .brgy-link-arrow { color: var(--tool-ink); }
 .brgy-quick-links > a:hover { background: var(--tool-hover); }

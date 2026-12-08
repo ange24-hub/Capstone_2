@@ -15,6 +15,10 @@
             @php($reportScope = $scope === App\Models\Inhabitant::RESIDENCE_HERE ? 'registered' : $scope)
             <a class="button secondary-button" href="{{ route('barangay.registry.print', ['scope' => $reportScope]) }}" target="_blank" rel="noopener">Print this list</a>
             <a class="button" href="{{ route('barangay.registry.download', ['scope' => $reportScope]) }}">Download Excel</a>
+            <form method="POST" action="{{ route('barangay.registry-submissions.store') }}" onsubmit="return confirm('Submit this {{ App\Models\Inhabitant::residenceLabels()[$scope] }} snapshot to Municipal DILG/Admin?')">
+                @csrf<input type="hidden" name="scope" value="{{ $scope }}">
+                <button class="button" type="submit">Submit this list to Municipal DILG/Admin</button>
+            </form>
         </div>
     </div>
     @if(session('status'))<div class="success rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">{{ session('status') }}</div>@endif
@@ -22,7 +26,11 @@
     <div class="toolbar flex flex-wrap items-end gap-3">
         <a class="button secondary-button" href="{{ route('barangay.registry.active') }}">Consolidated / All Registered</a>
         @foreach(App\Models\Inhabitant::residenceLabels() as $value=>$label)
+            @if($value === App\Models\Inhabitant::RESIDENCE_ELSEWHERE)
+                <a class="button secondary-button" href="{{ route('barangay.registry.moved-out') }}">Moved out</a>
+            @else
             <a class="button {{ $scope === $value ? '' : 'secondary-button' }}" href="{{ route('barangay.residence.index', ['scope'=>$value]) }}">{{ $label }} ({{ number_format($counts[$value] ?? 0) }})</a>
+            @endif
         @endforeach
     </div>
     <form class="toolbar flex flex-wrap items-end gap-3" method="GET"><input type="hidden" name="scope" value="{{ $scope }}"><input name="search" value="{{ request('search') }}" placeholder="Search resident name"><button type="submit">Search</button></form>

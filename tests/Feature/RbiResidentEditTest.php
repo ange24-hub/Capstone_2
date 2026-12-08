@@ -16,7 +16,7 @@ class RbiResidentEditTest extends TestCase
         $house = Household::create(['barangay_id' => $area->id, 'household_number' => '10', 'purok' => 'Existing Purok']);
         return Inhabitant::create(['barangay_id' => $area->id, 'household_id' => $house->id, 'first_name' => 'Original', 'last_name' => 'Resident',
             'sex' => 'Female', 'status' => Inhabitant::STATUS_ACTIVE, 'family_number' => '10.1', 'civil_status' => 'Existing custom value', 'occupation' => 'Teacher',
-            'remarks' => 'Old remark [Source: LOOC.xlsx]', 'residence_status' => Inhabitant::RESIDENCE_HERE]);
+            'relationship_to_head' => 'Foster parent', 'remarks' => 'Old remark [Source: LOOC.xlsx]', 'residence_status' => Inhabitant::RESIDENCE_HERE]);
     }
 
     public function test_edit_action_opens_rbi_form_and_save_updates_same_consolidated_resident(): void
@@ -28,17 +28,19 @@ class RbiResidentEditTest extends TestCase
             $this->actingAs($staff)->get(route('barangay.registry.active'))->assertOk()->assertSee(route('registry.edit',$resident))->assertSee('Action')->assertSee('Resident Registry');
             $count = Inhabitant::count();
             $household = $resident->household->toArray();
-            $this->get($url)->assertOk()->assertSee('Edit registered resident')->assertSee('Existing custom value')->assertSee('Save RBI Changes');
+            $this->get($url)->assertOk()->assertSee('Edit registered resident')->assertSee('Existing custom value')->assertSee('Save RBI Changes')
+                ->assertSee('value="Foster parent" selected', false)->assertSee('value="Father-in-law"', false);
             $this->assertSame($count, Inhabitant::count());
             $response = $this->put(route('barangay.rbi-residents.update', $resident), [
                 'record_version' => (string) $resident->updated_at, 'first_name' => 'Corrected', 'last_name' => 'Resident', 'sex' => 'Female',
                 'recorded_age' => '2 months old', 'civil_status' => 'Married', 'religion' => 'Roman Catholic', 'education_level' => 'College graduate', 'remarks' => 'Updated remark',
-                'barangay_id' => 999999, 'household_id' => 999999, 'status' => Inhabitant::STATUS_MIGRATED_OUT,
+                'relationship_to_head' => 'Father-in-law', 'barangay_id' => 999999, 'household_id' => 999999, 'status' => Inhabitant::STATUS_MIGRATED_OUT,
             ])->assertSessionHasNoErrors()->assertRedirect(route('barangay.registry.active', ['search' => 'Resident']));
             $resident->refresh();
             $this->assertSame('Corrected', $resident->first_name);
             $this->assertSame('2 months old', $resident->recorded_age);
-            $this->get($url)->assertOk()->assertSee('2 months old');
+            $this->get($url)->assertOk()->assertSee('2 months old')->assertSee('value="Father-in-law" selected', false);
+            $this->assertSame('Father-in-law', $resident->relationship_to_head);
             $this->assertSame('Married', $resident->civil_status);
             $this->assertSame('10.1', $resident->family_number);
             $this->assertSame('Teacher', $resident->occupation);

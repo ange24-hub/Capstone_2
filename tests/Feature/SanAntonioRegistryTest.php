@@ -33,7 +33,7 @@ class SanAntonioRegistryTest extends TestCase
                 'residence_status' => SanAntonioWorkbook::residence($row)[0]]);
         }
         $this->actingAs($staff)->get(route('barangay.residence.index', ['scope' => 'living_elsewhere']))
-            ->assertOk()->assertSee('ElsewherePerson')->assertDontSee('TransferredPerson');
+            ->assertRedirect(route('barangay.registry.moved-out'));
         $this->get(route('barangay.registry.moved-out'))->assertOk()
             ->assertSee('TransferredPerson')
             ->assertViewHas('residents', fn ($rows) => $rows->total() === 2 && $rows->contains('first_name','TransferredPerson') && $rows->contains('first_name','ElsewherePerson'));

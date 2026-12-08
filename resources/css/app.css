@@ -9,6 +9,7 @@
 @import "./government-portal.css";
 @import "./navy-palette.css";
 @import "./compact-interfaces.css";
+@import "./tailwind-workspace.css";
 
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../**/*.blade.php";

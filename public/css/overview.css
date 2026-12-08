@@ -1,0 +1,104 @@
+/* Only loaded on the three role overview pages. */
+@layer interface-type {
+    .dashboard-workspace .population-overview {
+        --to-chart-blue: var(--office-blue) !important;
+        --to-chart-teal: #178376 !important;
+        --to-chart-gold: var(--office-gold) !important;
+    }
+    .dashboard-workspace #main-content :is(.dashboard-page-header, .municipal-hero) {
+        margin: 0 !important;
+        padding: clamp(17px, 2.4vw, 30px) !important;
+        border: 1px solid #c4dfd6 !important;
+        border-radius: 12px !important;
+        background: var(--office-heading) !important;
+    }
+    .dashboard-workspace #main-content h1 { font-size: clamp(25px, 2.3vw, 33px) !important; line-height: 1.2 !important; }
+    .dashboard-workspace #main-content .barangay-dashboard .dashboard-page-header {
+        min-height: 144px !important;
+        align-items: center !important;
+        padding-right: 43% !important;
+        background: linear-gradient(90deg, #dcefe8 51%, rgba(220,239,232,.85) 61%, transparent 78%), url("../images/portal-service-desk.webp") right 69% / 57% auto no-repeat, #dcefe8 !important;
+    }
+    .dashboard-workspace .dashboard-context-card { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+    .dashboard-workspace .dashboard-context-card .context-icon { display: none !important; }
+    .dashboard-workspace .barangay-overview-layout { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 20px !important; }
+    .overview-desk {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) !important;
+        gap: 16px !important;
+    }
+    .overview-panel { min-width: 0; padding: 20px 24px !important; background: #fffbf3 !important; border: 1px solid #ead7b1 !important; border-top: 4px solid #c18d36 !important; border-radius: 10px !important; }
+    .overview-panel + .overview-panel { background: #f2f8fd !important; border-color: #c6dbe9 !important; border-top-color: var(--office-blue) !important; }
+    .overview-panel h2 { margin: 0 !important; font-size: 20px !important; line-height: 1.4 !important; font-weight: 650 !important; }
+    .overview-panel-head, .overview-report-line {
+        display: flex !important;
+        align-items: baseline !important;
+        flex-wrap: wrap !important;
+        justify-content: space-between !important;
+        gap: 8px 16px !important;
+    }
+    .overview-panel-head a, .overview-report-line a, .overview-links a { text-decoration: underline !important; text-underline-offset: 3px; }
+    .overview-queue { margin: 10px 0 0 !important; padding: 0 !important; list-style: none !important; }
+    .overview-queue li + li { border-top: 1px solid var(--office-line) !important; }
+    .overview-queue a {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto 16px !important;
+        align-items: center !important;
+        gap: 12px !important;
+        min-height: 45px !important;
+        text-decoration: none !important;
+    }
+    .overview-queue a:hover { background: var(--office-selected) !important; }
+    .overview-queue .app-icon { grid-column: 3; width: 16px !important; height: 16px !important; color: var(--office-accent) !important; }
+    .overview-report-totals { display: flex !important; gap: 40px !important; margin: 12px 0 !important; }
+    .overview-report-totals > div + div { padding-left: 24px !important; border-left: 1px solid #c1d5e5 !important; }
+    .overview-report-totals dt { font-size: 14px !important; }
+    .overview-report-totals dd { margin: 0 !important; font-size: 29px !important; line-height: 1.2 !important; font-variant-numeric: tabular-nums; }
+    .overview-report-line { padding-top: 12px !important; border-top: 1px solid var(--office-line) !important; }
+    .overview-links {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)) !important;
+        gap: 10px !important;
+    }
+    .overview-links a { display: flex !important; align-items: center !important; gap: 10px !important; padding: 10px 14px !important; min-height: 46px !important; font-weight: 550 !important; text-decoration: none !important; background: white !important; border: 1px solid var(--office-line) !important; border-radius: 8px !important; }
+    .overview-links a:hover { background: var(--office-selected) !important; text-decoration: underline !important; }
+    .overview-links .app-icon { flex: none; width: 18px !important; height: 18px !important; color: var(--office-accent) !important; }
+    .dashboard-workspace :is(.dashboard-metrics, .population-metrics) {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        background: transparent !important;
+        border: 0 !important;
+    }
+    .dashboard-workspace .resident-dashboard .dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    .dashboard-workspace :is(.dashboard-metrics .metric-card, .population-metrics .population-metric) {
+        display: block !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 12px 16px !important;
+        border: 1px solid var(--overview-stat-line, #bcd9d0) !important;
+        border-radius: 8px !important;
+        background: var(--overview-stat-fill, #e0f0ea) !important;
+        box-shadow: none !important;
+    }
+    .dashboard-workspace :is(.dashboard-metrics .metric-icon, .population-metric-label > span) { display: none !important; }
+    .dashboard-workspace :is(.metric-info, .metric-primary, .population-metric-blue) { --overview-stat-fill: var(--office-sky); --overview-stat-line: #bdd5e9; }
+    .dashboard-workspace :is(.metric-warning, .population-metric-gold) { --overview-stat-fill: var(--office-wheat); --overview-stat-line: #e6d2a9; }
+    .dashboard-workspace .metric-neutral { --overview-stat-fill: #f2f3f5; --overview-stat-line: #d4d8de; }
+    .dashboard-workspace .metric-card::before, .dashboard-workspace .population-metric::before { content: none !important; }
+    .dashboard-workspace :is(.metric-card, .population-metric) strong { display: block !important; font-size: 26px !important; font-variant-numeric: tabular-nums; }
+    .dashboard-workspace .metric-card small { display: block !important; font-size: 12px !important; }
+    .dashboard-workspace .overview-community .community-analytics { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+    @media (max-width: 800px) {
+        .overview-desk { grid-template-columns: minmax(0, 1fr) !important; }
+        .overview-panel { padding: 16px !important; }
+        .dashboard-workspace :is(.dashboard-metrics, .resident-dashboard .dashboard-metrics) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    }
+    @media (max-width: 520px) {
+        .overview-links { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+        .overview-links a { padding: 9px !important; }
+        .dashboard-workspace #main-content .barangay-dashboard .dashboard-page-header { min-height: 104px !important; padding-right: 32% !important; }
+        .dashboard-workspace .population-metrics { grid-template-columns: minmax(0, 1fr) !important; }
+        .dashboard-workspace .population-metrics .population-metric { display: flex !important; align-items: center !important; justify-content: space-between !important; }
+    }
+}

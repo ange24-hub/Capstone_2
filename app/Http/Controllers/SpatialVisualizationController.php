@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Barangay;
 use App\Models\Household;
+use App\Models\Inhabitant;
 use App\Models\User;
 use App\Services\GisLayers;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class SpatialVisualizationController extends Controller
     {
         $isBarangaySecretary = $request->user()->hasRole(User::ROLE_BARANGAY);
         $scope = $layers->scope($request);
-        $request->validate(['edit_household' => ['nullable', 'integer']]);
+        $request->validate(['edit_household' => ['nullable', 'integer'], 'resident' => ['nullable', 'string', 'max:160']]);
         $editingHousehold = $request->filled('edit_household') ? Household::findOrFail($request->integer('edit_household')) : null;
         if ($editingHousehold && $isBarangaySecretary) {
             abort_unless($editingHousehold->barangay_id === $request->user()->barangay_id, 403);
@@ -24,7 +25,7 @@ class SpatialVisualizationController extends Controller
         $registryQuery = Household::query()
             ->when($scope, fn ($query) => $query->where('barangay_id', $scope->id));
         $registeredHouseholdCount = (clone $registryQuery)->count();
-        $households = (clone $registryQuery)->with(['barangay', 'inhabitants'])
+        $households = (clone $registryQuery)->withRegistryName()->with(['barangay', 'inhabitants'])
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->whereBetween('latitude', [-90, 90])
@@ -32,17 +33,20 @@ class SpatialVisualizationController extends Controller
             ->orderBy('household_number')
             ->get();
 
+        $seniorCutoff = today()->subYearsNoOverflow(60)->toDateString();
         $markers = $households->map(fn (Household $household): array => [
             'id' => $household->id,
             'edit_url' => ! $isBarangaySecretary || $household->barangay_id === $request->user()->barangay_id
                 ? route('spatial.index', ['edit_household' => $household->id]) : null,
             'barangay' => $household->barangay->name,
             'household_number' => $household->household_number,
-            'household_name' => $household->household_name ?: 'Household '.$household->household_number,
+            'household_name' => $household->registryMapName(),
             'address' => $household->address ?: 'No address recorded',
             'latitude' => (float) $household->latitude,
             'longitude' => (float) $household->longitude,
             'population' => $household->inhabitants->count(),
+            'pin_category' => ! $isBarangaySecretary || $household->barangay_id === $request->user()->barangay_id
+                ? $household->pinCategory($seniorCutoff) : 'household',
             'residents' => $household->inhabitants
                 ->take(6)
                 ->map(fn ($inhabitant): string => $inhabitant->fullName())
@@ -57,13 +61,33 @@ class SpatialVisualizationController extends Controller
             ->orderBy('barangay_id')->orderBy('household_number')
             ->get(['id', 'barangay_id', 'household_name', 'household_number']);
 
+        $residentSearch = trim((string) $request->query('resident'), " ,\t\n\r");
+        $residentResults = null;
+        if ($residentSearch !== '') {
+            $barangayId = $isBarangaySecretary ? $request->user()->barangay_id : $scope?->id;
+            $residents = Inhabitant::query()->with(['household.barangay'])
+                ->where('status', Inhabitant::STATUS_ACTIVE)
+                ->where(fn ($q) => $q->whereNull('residence_status')->orWhere('residence_status', '!=', Inhabitant::RESIDENCE_ELSEWHERE))
+                ->whereHas('household', fn ($query) => $query->when($barangayId, fn ($q) => $q->where('barangay_id', $barangayId)))
+                ->when($barangayId, fn ($query) => $query->where('barangay_id', $barangayId));
+            foreach (preg_split('/[\s,]+/u', $residentSearch, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                $pattern = '%'.strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+                $residents->whereRaw("(first_name LIKE ? ESCAPE '!' OR last_name LIKE ? ESCAPE '!' OR middle_name LIKE ? ESCAPE '!')", [$pattern, $pattern, $pattern]);
+            }
+            $residentResults = $residents->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+                ->simplePaginate(10)->withQueryString()->fragment('gis-resident-search');
+        }
+
         return view('spatial.index', [
+            'residentSearch' => $residentSearch,
+            'residentResults' => $residentResults,
+            'mappedHouseholdIds' => $households->keyBy('id'),
             'editingHousehold' => $editingHousehold,
             'defaultFormBarangayId' => $editingHousehold?->barangay_id ?? ($isBarangaySecretary ? $request->user()->barangay_id : $scope?->id),
             'writableBarangayName' => $isBarangaySecretary ? $request->user()->barangay->name : null,
             'selectedBarangayId' => $scope?->id,
             'scopeName' => $scope?->name ?? 'Tomas Oppus',
-            'layerUrls' => collect(array_keys(GisLayers::FILES))->mapWithKeys(fn ($layer) => [
+            'layerUrls' => collect(array_keys(GisLayers::FILES))->push('possible-rbi-matches')->mapWithKeys(fn ($layer) => [
                 $layer => route('spatial.layers', array_filter(['layer' => $layer, 'barangay_id' => $scope?->id]), false),
             ]),
             'barangays' => $isBarangaySecretary
@@ -79,4 +103,5 @@ class SpatialVisualizationController extends Controller
             'unmappedHouseholds' => $unmappedHouseholds,
         ]);
     }
+
 }

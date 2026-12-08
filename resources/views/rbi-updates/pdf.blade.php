@@ -31,8 +31,8 @@
         .signatures td { width: 33.33%; border: 0; padding: 0 5mm; vertical-align: top; }
         .signature-label { margin: 0; text-align: center; }
         .signature-block { text-align: center; }
-        .signature-space { height: 6mm; text-align: center; }
-        .signature-image { display: block; height: 8mm; max-width: 43mm; margin: 0 auto; object-fit: contain; }
+        .signature-space { height: 8mm; text-align: center; }
+        .signature-image { height: 8mm; width: 40mm; vertical-align: bottom; }
         .official-name { display: block; min-height: 4mm; padding-top: 1mm; border-bottom: .6pt solid #000; text-transform: uppercase; font-weight: 700; overflow-wrap: break-word; }
         .official-title { display: block; margin-top: 1mm; }
         .page-number { position: absolute; right: 0; bottom: 0; font-size: 11pt; color: #333; }
@@ -49,7 +49,7 @@
         $deceasedRows = collect($page['deceased'])->pad(3, [])->take(3);
     @endphp
     <section class="rbi-page">
-        @include('rbi-updates._household-meta')
+        @include('rbi-updates._household-meta', ['pdfLetterhead' => true])
         @include('rbi-updates._household-table')
 
         <table class="form section-b">

@@ -100,13 +100,18 @@ class AssistantPopulationNamesTest extends TestCase
     public function test_municipal_lists_and_links_retain_the_selected_barangay(): void
     {
         $this->resident('LocalOnly', 'PWD');
-        $this->resident('SelectedOnly', 'PWD', [], 'Canlupao');
+        $selected = $this->resident('SelectedOnly', 'PWD', [], 'Canlupao');
         $user = $this->staff(User::ROLE_MUNICIPAL_LGU);
         $response = $this->actingAs($user)->postJson(route('assistant.chat'), ['message' => 'Show PWD names in Canlupao'])
             ->assertOk()->assertJsonPath('facts.total_records', 1)->assertSee('SelectedOnly Example')->assertDontSee('LocalOnly');
-        $this->get($response->json('actions.0.url'))->assertOk()->assertSee('SelectedOnly')->assertDontSee('LocalOnly');
-        $this->postJson(route('assistant.chat'), ['message' => 'Show PWD names in the whole municipality'])
-            ->assertOk()->assertJsonPath('facts.total_records', 2)->assertSee('LocalOnly Example (Looc)')->assertSee('SelectedOnly Example (Canlupao)');
+        $response->assertJsonCount(1, 'actions')->assertJsonPath('actions.0.label', 'Open submitted population reports')
+            ->assertJsonPath('actions.0.url', route('reports.population.submissions.index', ['barangay_id' => $selected->barangay_id]));
+        $this->get($response->json('actions.0.url'))->assertOk()->assertViewIs('reports.population-inbox')
+            ->assertViewHas('areaId', $selected->barangay_id)->assertSee('No reports received for this period');
+        $all = $this->postJson(route('assistant.chat'), ['message' => 'Show PWD names in the whole municipality'])
+            ->assertOk()->assertJsonPath('facts.total_records', 2)->assertSee('LocalOnly Example (Looc)')->assertSee('SelectedOnly Example (Canlupao)')
+            ->assertJsonPath('actions.0.url', route('reports.population.submissions.index'));
+        $this->get($all->json('actions.0.url'))->assertOk()->assertViewHas('areaId', fn ($id) => $id === null);
         Http::assertNothingSent();
     }
 

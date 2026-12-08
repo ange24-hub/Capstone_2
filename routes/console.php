@@ -17,3 +17,9 @@ use Illuminate\Support\Facades\Artisan;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('tinago:save-generated-history', function () {
+    $barangay = \App\Models\Barangay::where('name', 'Tinago')->firstOrFail();
+    $reports = app(\App\Services\GeneratedTinagoReportHistory::class)->save($barangay);
+    $this->info(count($reports).' Generated history forms saved separately from actual reports.');
+})->purpose('Save labeled Tinago example forms without changing actuals or accuracy');

@@ -11,6 +11,8 @@ use App\Http\Controllers\DocumentRequestController;
 use App\Http\Controllers\MigrationDashboardController;
 use App\Http\Controllers\OfflineHouseholdController;
 use App\Http\Controllers\RegistryController;
+use App\Http\Controllers\RbiFormSettingsController;
+use App\Http\Controllers\RbiWorkbookController;
 use App\Http\Controllers\ResidentApprovalController;
 use App\Http\Controllers\SecretaryApprovalController;
 use App\Http\Controllers\SpatialVisualizationController;
@@ -94,6 +96,29 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU)
         ->name('dashboard.municipal');
 
+    Route::middleware('role:'.User::ROLE_MUNICIPAL_LGU)->group(function () {
+        Route::prefix('municipal/population-templates')->name('municipal.population-template.')
+            ->controller(\App\Http\Controllers\PopulationTemplateController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/sample', 'sample')->name('sample');
+                Route::post('/upload', 'upload')->name('upload');
+                Route::match(['get','post'], '/match/{token}', 'matchFields')->whereUuid('token')->name('match');
+                Route::post('/built-in', 'reset')->name('reset');
+            });
+        Route::get('/municipal/rbi-form', [RbiFormSettingsController::class, 'index'])->name('municipal.rbi-form.index');
+        Route::post('/municipal/rbi-form', [RbiFormSettingsController::class, 'publish'])->name('municipal.rbi-form.publish');
+        Route::prefix('municipal/rbi-form/template')->name('municipal.rbi-template.')->group(function () {
+            Route::post('/upload', [RbiWorkbookController::class, 'upload'])->name('upload');
+            Route::match(['get', 'post'], '/match/{token}', [RbiWorkbookController::class, 'matchFields'])->whereUuid('token')->name('match');
+            Route::get('/', [RbiWorkbookController::class, 'edit'])->name('edit');
+            Route::get('/sample', [RbiWorkbookController::class, 'sample'])->name('sample');
+            Route::post('/preview', [RbiWorkbookController::class, 'preview'])->name('preview');
+            Route::get('/preview/{token}', [RbiWorkbookController::class, 'review'])->whereUuid('token')->name('review');
+            Route::post('/preview/{token}/activate', [RbiWorkbookController::class, 'activate'])->whereUuid('token')->name('activate');
+            Route::post('/built-in', [RbiWorkbookController::class, 'reset'])->name('reset');
+        });
+    });
+
     Route::get('/municipal/account-approvals', [DashboardController::class, 'municipalApprovals'])
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU)
         ->name('municipal.approvals.index');
@@ -101,6 +126,16 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/municipal/barangays', [DashboardController::class, 'municipalBarangays'])
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU)
         ->name('municipal.barangays.index');
+
+    Route::get('/municipal/registry-submissions', [\App\Http\Controllers\RegistryReportSubmissionController::class, 'index'])
+        ->middleware('role:'.User::ROLE_MUNICIPAL_LGU)->name('municipal.registry-submissions.index');
+    Route::get('/municipal/registry-submissions/{submission}', [\App\Http\Controllers\RegistryReportSubmissionController::class, 'show'])
+        ->middleware('role:'.User::ROLE_MUNICIPAL_LGU)->name('municipal.registry-submissions.show');
+    Route::get('/municipal/registry-submissions/{submission}/download', [\App\Http\Controllers\RegistryReportSubmissionController::class, 'download'])
+        ->middleware('role:'.User::ROLE_MUNICIPAL_LGU)->name('municipal.registry-submissions.download');
+
+    Route::post('/barangay/registry-submissions', [\App\Http\Controllers\RegistryReportSubmissionController::class, 'store'])
+        ->middleware('role:'.User::ROLE_BARANGAY)->name('barangay.registry-submissions.store');
 
     Route::put('/municipal/barangays/{barangay}/gcash-profile', [BarangayPaymentSettingsController::class, 'update'])
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU)
@@ -156,6 +191,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::put('/barangay/rbi-updates/{rbiUpdate}', [BarangayRbiUpdateController::class, 'update'])
         ->middleware('role:'.User::ROLE_BARANGAY)
         ->name('barangay.rbi-updates.update');
+    Route::delete('/barangay/rbi-updates/{rbiUpdate}', [BarangayRbiUpdateController::class, 'destroy'])
+        ->middleware('role:'.User::ROLE_BARANGAY)
+        ->name('barangay.rbi-updates.destroy');
 
     Route::get('/barangay/rbi-updates/{rbiUpdate}/certification', [BarangayRbiUpdateController::class, 'certification'])
         ->middleware('role:'.User::ROLE_BARANGAY)
@@ -169,6 +207,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('role:'.User::ROLE_BARANGAY)
         ->name('barangay.rbi-updates.add-to-registry');
 
+    Route::get('/generated-report-history/{barangay}/{month}', [\App\Http\Controllers\GeneratedReportHistoryController::class, 'show'])
+        ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
+        ->where('month', '[0-9]{4}-[0-9]{2}')
+        ->name('rbi.generated-history.show');
+
     Route::get('/rbi-updates/{rbiUpdate}/download', [BarangayRbiUpdateController::class, 'download'])
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
         ->name('rbi-updates.download');
@@ -176,6 +219,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/rbi-updates/{rbiUpdate}', [BarangayRbiUpdateController::class, 'show'])
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
         ->name('rbi-updates.show');
+
+    Route::post('/barangay/signature-preview', [BarangayRbiUpdateController::class, 'previewSignature'])
+        ->middleware('role:'.User::ROLE_BARANGAY)->name('barangay.signature-preview');
 
     Route::get('/rbi-updates/{rbiUpdate}/signatures/{type}/{family?}', [BarangayRbiUpdateController::class, 'signature'])
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
@@ -296,6 +342,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('role:'.User::ROLE_BARANGAY)->name('registry.new-inhabitants.edit');
     Route::get('/registry/new-inhabitant-monthly-reports/{month}/pdf', [RegistryController::class, 'downloadNewMonthlyReportPdf'])
         ->middleware('role:'.User::ROLE_BARANGAY)->name('registry.new-inhabitant-monthly-reports.pdf');
+    Route::get('/registry/new-inhabitant-monthly-reports/{month}/submit', [RegistryController::class, 'signNewMonthlyReport'])
+        ->middleware('role:'.User::ROLE_BARANGAY)->name('registry.new-inhabitant-monthly-reports.sign');
     Route::post('/registry/new-inhabitant-monthly-reports/{month}/submit', [RegistryController::class, 'submitNewMonthlyReport'])
         ->middleware('role:'.User::ROLE_BARANGAY)->name('registry.new-inhabitant-monthly-reports.submit');
     Route::post('/registry/report-history/{month}/prepare-arrivals', [RegistryController::class, 'prepareHistoryForArrivals'])
@@ -400,6 +448,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
         ->name('spatial.layers');
 
+    Route::get('/spatial-visualization/households/{household}/members', [\App\Http\Controllers\MapHouseholdController::class, 'members'])
+        ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
+        ->name('spatial.households.members');
+
     Route::post('/spatial-visualization/households', [\App\Http\Controllers\MapHouseholdController::class, 'store'])
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
         ->name('spatial.households.store');
@@ -407,6 +459,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::put('/spatial-visualization/households/{household}', [\App\Http\Controllers\MapHouseholdController::class, 'update'])
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
         ->name('spatial.households.update');
+
+    Route::post('/spatial-visualization/households/{household}/confirm-location', [\App\Http\Controllers\MapHouseholdController::class, 'confirmLocation'])
+        ->middleware('role:'.User::ROLE_MUNICIPAL_LGU.','.User::ROLE_BARANGAY)
+        ->name('spatial.households.confirm');
 
     Route::get('/resident/payment-history', [\App\Http\Controllers\DocumentPaymentHistoryController::class, 'index'])
         ->middleware(['role:'.User::ROLE_RESIDENT, 'resident.approved'])

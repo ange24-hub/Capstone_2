@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Barangay;
 use App\Models\BarangayRbiFamily;
 use App\Models\BarangayRbiUpdate;
+use App\Models\RbiFormVersion;
 use App\Models\User;
 use App\Services\RbiSpreadsheet;
+use App\Services\RbiTemplateWorkbook;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +24,8 @@ use ZipArchive;
 
 class BarangayRbiUpdateController extends Controller
 {
+    use \App\Services\RbiSigning;
+
     public function storeZeroActivity(Request $request): RedirectResponse
     {
         $data = $request->validate(['reporting_month' => ['required', 'date_format:Y-m'], 'confirmed' => ['required', 'accepted']]);
@@ -30,12 +35,15 @@ class BarangayRbiUpdateController extends Controller
         $area = $request->user()->barangay;
         abort_unless($area, 403);
         $report = DB::transaction(function () use ($area, $request, $data) {
-            \App\Models\Barangay::whereKey($area->id)->lockForUpdate()->firstOrFail();
+            $area = Barangay::whereKey($area->id)->lockForUpdate()->firstOrFail();
             if (BarangayRbiUpdate::where('barangay_name', $area->name)->whereDate('reporting_month', $data['reporting_month'].'-01')->exists()) {
                 throw ValidationException::withMessages(['reporting_month' => 'A form already exists for this month. Review that form instead; its contents have not been replaced.']);
             }
 
             return BarangayRbiUpdate::create(['barangay_user_id' => $request->user()->id, 'barangay_name' => $area->name,
+                ...$area->rbiSignerDefaults(),
+                'logo_path' => $area->logo_path,
+                'rbi_form_version_id' => RbiFormVersion::current()->id,
                 'reporting_month' => $data['reporting_month'].'-01', 'rows' => [], 'deceased_rows' => [], 'status' => BarangayRbiUpdate::STATUS_DRAFT]);
         });
 
@@ -66,6 +74,7 @@ class BarangayRbiUpdateController extends Controller
             'certificationAction' => $validated['action'],
             'existingResidents' => $existingResidents,
             'signaturesRequired' => $signaturesRequired,
+            'savedSignatures' => \App\Services\SignerDefaults::forUser($request->user()),
         ]);
     }
 
@@ -113,11 +122,11 @@ class BarangayRbiUpdateController extends Controller
             $barangay = \App\Models\Barangay::whereKey($request->user()->barangay_id)->lockForUpdate()->firstOrFail();
             $report = BarangayRbiUpdate::whereKey($rbiUpdate->id)->lockForUpdate()->firstOrFail();
             $result = \App\Support\RbiReportRegistry::add($barangay, $report);
-            if ($result['created'] > 0) {
-                $this->validateReportSignatures($request, $report);
+            if ($result['created'] > 0 || $request->hasAny(['prepared_by', 'attested_by'])) {
+                $report->update($this->reportSignatureAttributes($request, $report));
+                $this->rememberRbiSignatures($request, $report);
             }
-            $report->update($this->reportSignatureAttributes($request, $report));
-            $this->syncRelationalRecords($report, $this->cleanRows($result['rows']), $this->cleanDeceasedRows($report->deceased_rows ?? []));
+            $this->syncRelationalRecords($report, $this->cleanRows($result['rows'], $report->formVersion), $this->cleanDeceasedRows($report->deceased_rows ?? []));
             $report->forceFill([
                 'status' => $this->isHistoricalRbiReport($report)
                     ? BarangayRbiUpdate::STATUS_ADDED
@@ -137,13 +146,18 @@ class BarangayRbiUpdateController extends Controller
     {
         $barangayName = $this->assignedBarangayName($request);
 
-        $validated = $request->validate($this->formRules());
+        $version = RbiFormVersion::current();
+        if ($request->has('form_version') && (string) $request->input('form_version') !== (string) (int) $version->id) {
+            throw ValidationException::withMessages(['form_version' => 'The RBI form has changed. Review the updated columns before saving.']);
+        }
+        $validated = $request->validate($this->formRules() + $version->rowRules());
         if ($request->boolean('submit_to_municipal') && (int) substr($validated['reporting_month'], 0, 4) <= 2025) {
             throw ValidationException::withMessages(['reporting_month' => 'Reports through 2025 are added to Consolidated RBI and are not submitted to DILG.']);
         }
-        [$rows, $deceasedRows] = $this->sectionRows($request, $validated);
+        [$rows, $deceasedRows] = $this->sectionRows($request, $validated, $version);
         $preparedBy = trim((string) ($validated['prepared_by'] ?? ''));
-        $attestedBy = trim((string) ($validated['attested_by'] ?? '')) ?: (string) ($request->user()->barangay?->punong_barangay_name ?? '');
+        $signers = $request->user()->barangay->rbiSignerDefaults();
+        $attestedBy = (string) ($validated['attested_by'] ?? $signers['attested_by']);
 
         $existingReport = BarangayRbiUpdate::where('barangay_user_id', $request->user()->id)
             ->whereDate('reporting_month', date('Y-m-01', strtotime($validated['reporting_month'])))
@@ -172,15 +186,19 @@ class BarangayRbiUpdateController extends Controller
             $attestedBy
         );
 
-        $rbiUpdate = BarangayRbiUpdate::create([
+        $rbiUpdate = new BarangayRbiUpdate;
+        $this->saveMonthlyReport($request, $rbiUpdate, [
+            'rbi_form_version_id' => $version->id,
+            ...$this->uploadedLogoAttributes($request),
             'barangay_user_id' => $request->user()->id,
             'barangay_name' => $barangayName,
             'household_head' => $rows[0]['household_head'] ?? null,
             'reporting_month' => date('Y-m-01', strtotime($validated['reporting_month'])),
             'as_of_date' => $validated['as_of_date'] ?? null,
             'prepared_by' => $preparedBy,
+            'prepared_role' => $validated['prepared_role'] ?? null,
             'prepared_signature_path' => $preparedSignaturePath,
-            'certified_by' => $validated['certified_by'] ?? $request->user()->barangay->secretary_name,
+            'certified_by' => $validated['certified_by'] ?? $signers['certified_by'],
             'certified_signature_path' => $submitted ? $this->storeSignature($request, 'certified') : null,
             'attested_by' => $attestedBy,
             'attested_signature_path' => $attestedSignaturePath,
@@ -190,7 +208,6 @@ class BarangayRbiUpdateController extends Controller
             'deceased_rows' => $deceasedRows,
             'submitted_at' => $submitted ? now() : null,
         ]);
-        $this->syncRelationalRecords($rbiUpdate, $rows, $deceasedRows);
 
         if ($submitted) {
             return redirect()
@@ -217,7 +234,7 @@ class BarangayRbiUpdateController extends Controller
         $this->authorizeBarangayReportOwner($request, $rbiUpdate);
         $barangayName = $this->assignedBarangayName($request);
 
-        $validated = $request->validate($this->formRules());
+        $validated = $request->validate($this->formRules() + $rbiUpdate->formVersion->rowRules());
         if ($request->boolean('submit_to_municipal') && (int) substr($validated['reporting_month'], 0, 4) <= 2025) {
             throw ValidationException::withMessages(['reporting_month' => 'Reports through 2025 are added to Consolidated RBI and are not submitted to DILG.']);
         }
@@ -233,14 +250,14 @@ class BarangayRbiUpdateController extends Controller
                 ->withInput();
         }
 
-        [$rows, $deceasedRows] = $this->sectionRows($request, $validated, $rbiUpdate);
+        [$rows, $deceasedRows] = $this->sectionRows($request, $validated, $rbiUpdate->formVersion, $rbiUpdate);
         app(\App\Services\RbiDuplicateEntries::class)->validate(
             ($validated['form_section'] ?? null) === 'deceased' ? [] : $rows,
             ($validated['form_section'] ?? null) === 'residents' ? [] : $deceasedRows,
             $barangayName, $validated['reporting_month'], $rbiUpdate->id
         );
-        $preparedBy = trim((string) ($validated['prepared_by'] ?? ''));
-        $attestedBy = trim((string) ($validated['attested_by'] ?? '')) ?: (string) ($request->user()->barangay?->punong_barangay_name ?? '');
+        $preparedBy = $request->input('prepared_by', $rbiUpdate->prepared_by);
+        $attestedBy = (string) ($validated['attested_by'] ?? $rbiUpdate->attested_by);
 
         $submitted = $request->boolean('submit_to_municipal')
             || $rbiUpdate->status === BarangayRbiUpdate::STATUS_SUBMITTED;
@@ -259,7 +276,9 @@ class BarangayRbiUpdateController extends Controller
             $attestedBy
         );
 
-        $rbiUpdate->update([
+        $this->saveMonthlyReport($request, $rbiUpdate, [
+            ...$this->uploadedLogoAttributes($request),
+            'prepared_role' => $request->input('prepared_role', $rbiUpdate->prepared_role),
             'barangay_name' => $barangayName,
             'household_head' => $rows[0]['household_head'] ?? null,
             'reporting_month' => date('Y-m-01', strtotime($validated['reporting_month'])),
@@ -275,10 +294,9 @@ class BarangayRbiUpdateController extends Controller
             'families' => null,
             'rows' => $rows,
             'deceased_rows' => $deceasedRows,
-            'status' => $submitted ? BarangayRbiUpdate::STATUS_SUBMITTED : BarangayRbiUpdate::STATUS_DRAFT,
+            'status' => $submitted ? BarangayRbiUpdate::STATUS_SUBMITTED : $rbiUpdate->status,
             'submitted_at' => $submitted ? ($rbiUpdate->submitted_at ?? now()) : null,
         ]);
-        $this->syncRelationalRecords($rbiUpdate, $rows, $deceasedRows);
 
         if ($request->boolean('submit_to_municipal')) {
             return redirect()
@@ -292,9 +310,22 @@ class BarangayRbiUpdateController extends Controller
                 ->with('status', 'Resident entries saved successfully. The form is now blank. You can review or update the saved report in Monthly RBI Form History.');
         }
 
+        if ($rbiUpdate->consolidated_at) {
+            return redirect()->route('barangay.rbi-updates.history')->with('status', 'Monthly RBI form updated.');
+        }
+
         return back()->with('status', $submitted
             ? 'The submitted monthly RBI form was updated and remains visible to Municipal LGU.'
             : 'Monthly RBI draft saved. You can continue adding family rows.');
+    }
+
+    public function destroy(Request $request, BarangayRbiUpdate $rbiUpdate): RedirectResponse
+    {
+        $this->authorizeBarangayReportOwner($request, $rbiUpdate);
+        abort_unless($rbiUpdate->barangay_name === $this->assignedBarangayName($request), 403);
+        $rbiUpdate->delete();
+
+        return redirect()->route('barangay.rbi-updates.history')->with('status', 'Monthly RBI form deleted.');
     }
 
     public function submit(Request $request, BarangayRbiUpdate $rbiUpdate): RedirectResponse
@@ -309,14 +340,17 @@ class BarangayRbiUpdateController extends Controller
             $rbiUpdate->reporting_month->format('Y-m'), $rbiUpdate->id
         );
 
-        if (empty($this->cleanRows($rbiUpdate->rows ?? [])) && empty($this->cleanDeceasedRows($rbiUpdate->deceased_rows ?? [])) && ! $request->boolean('confirm_no_activity')) {
+        if (empty($this->cleanRows($rbiUpdate->rows ?? [], $rbiUpdate->formVersion)) && empty($this->cleanDeceasedRows($rbiUpdate->deceased_rows ?? [])) && ! $request->boolean('confirm_no_activity')) {
             return back()->withErrors(['rows' => 'Add at least one family member or deceased inhabitant, or explicitly confirm this is a zero-activity monthly report.']);
         }
 
-        $rbiUpdate->update($this->reportSignatureAttributes($request, $rbiUpdate) + [
-            'status' => BarangayRbiUpdate::STATUS_SUBMITTED,
-            'submitted_at' => $rbiUpdate->submitted_at ?? now(),
-        ]);
+        DB::transaction(function () use ($request, $rbiUpdate) {
+            $rbiUpdate->update($this->reportSignatureAttributes($request, $rbiUpdate) + [
+                'status' => BarangayRbiUpdate::STATUS_SUBMITTED,
+                'submitted_at' => $rbiUpdate->submitted_at ?? now(),
+            ]);
+            $this->rememberRbiSignatures($request, $rbiUpdate);
+        });
 
         return redirect()
             ->route($this->formRoute($request), ['new' => 1])
@@ -347,10 +381,18 @@ class BarangayRbiUpdateController extends Controller
             'rbiUpdate' => $rbiUpdate->load('barangayUser'),
             'wordPages' => $pages,
             'spreadsheet' => app(RbiSpreadsheet::class)->layout($rbiUpdate, $pages),
-            'logoDataUri' => $this->absoluteImageDataUri(public_path('images/tomas-oppus-seal.png')),
+            'reportLogo' => $rbiUpdate->logoDataUri(),
             'rbiRowFields' => BarangayRbiUpdate::rowFields(),
             'rbiDeceasedRowFields' => BarangayRbiUpdate::deceasedRowFields(),
         ]);
+    }
+
+    public function previewSignature(Request $request): Response
+    {
+        $request->validate(['image' => ['required', 'image', 'mimes:png,jpg,jpeg', 'max:2048']]);
+        $png = \App\Services\SignatureImage::frame($request->file('image')->get());
+        if (!$png) throw ValidationException::withMessages(['image' => 'Use a clear signature on plain paper.']);
+        return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
     }
 
     public function signature(Request $request, BarangayRbiUpdate $rbiUpdate, string $type, ?int $family = null): StreamedResponse
@@ -366,7 +408,11 @@ class BarangayRbiUpdateController extends Controller
 
         abort_unless($path && Storage::exists($path), 404);
 
-        return Storage::response($path);
+        $bytes = Storage::get($path);
+        $png = \App\Services\SignatureImage::frame($bytes);
+        return response()->stream(fn () => print($png ?? $bytes), 200, [
+            'Content-Type' => $png ? 'image/png' : Storage::mimeType($path), 'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function exportWord(Request $request, BarangayRbiUpdate $rbiUpdate): StreamedResponse
@@ -384,12 +430,17 @@ class BarangayRbiUpdateController extends Controller
         ]);
     }
 
-    public function exportExcel(Request $request, BarangayRbiUpdate $rbiUpdate, RbiSpreadsheet $spreadsheet): Response
+    public function exportExcel(Request $request, BarangayRbiUpdate $rbiUpdate, RbiSpreadsheet $spreadsheet, RbiTemplateWorkbook $workbook): Response
     {
         $this->authorizeView($request, $rbiUpdate);
 
         $barangay = str($rbiUpdate->barangay_name ?: 'barangay')->slug('-');
         $month = optional($rbiUpdate->reporting_month)->format('Y-m') ?: 'undated';
+
+        if ($template = $rbiUpdate->formVersion->workbookTemplate) {
+            $pages = $this->pdfPages($rbiUpdate, $template->mapping['members'], $template->mapping['deaths']);
+            return $workbook->download($template, $rbiUpdate, $pages, 'rbi-monthly-'.$barangay.'-'.$month);
+        }
 
         return response($spreadsheet->build($rbiUpdate, $this->pdfPages($rbiUpdate)), 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -422,7 +473,7 @@ class BarangayRbiUpdateController extends Controller
             'barangayName' => $barangayName,
             'secretaryName' => $secretaryName,
             'punongBarangayName' => $punongBarangayName,
-            'logoDataUri' => $this->barangayLogoDataUri($barangay?->logo_path),
+            'reportLogo' => $rbiUpdate->logoDataUri(),
             'certifiedSignatureDataUri' => $this->storageImageDataUri($rbiUpdate->certified_signature_path),
             'preparedSignatureDataUri' => $this->storageImageDataUri($rbiUpdate->prepared_signature_path),
             'attestedSignatureDataUri' => $this->storageImageDataUri($rbiUpdate->attested_signature_path),
@@ -441,13 +492,13 @@ class BarangayRbiUpdateController extends Controller
         };
     }
 
-    private function sectionRows(Request $request, array $validated, ?BarangayRbiUpdate $report = null): array
+    private function sectionRows(Request $request, array $validated, RbiFormVersion $version, ?BarangayRbiUpdate $report = null): array
     {
         $section = $validated['form_section'] ?? null;
         if ($section === 'monthly' && $request->boolean('no_new_residents') && !empty($report?->rows)) {
             throw ValidationException::withMessages(['rows' => 'This saved report already contains residents. Keep and review those entries before saving.']);
         }
-        $rows = $this->cleanRows($section === 'deceased' ? ($report?->rows ?? []) : ($validated['rows'] ?? []));
+        $rows = $this->cleanRows($section === 'deceased' ? ($report?->rows ?? []) : ($validated['rows'] ?? []), $version);
         if ($section === 'monthly' && $request->boolean('no_new_residents') && $rows !== []) {
             throw ValidationException::withMessages(['rows' => 'Uncheck "No new residents" before including resident entries.']);
         }
@@ -461,14 +512,54 @@ class BarangayRbiUpdateController extends Controller
         return [$rows, $deceasedRows];
     }
 
+    private function saveMonthlyReport(Request $request, BarangayRbiUpdate $report, array $attributes): void
+    {
+        DB::transaction(function () use ($request, $report, $attributes) {
+            $area = Barangay::whereKey($request->user()->barangay_id)->lockForUpdate()->firstOrFail();
+            if ($report->exists) {
+                abort_unless($report->barangay_name === $area->name, 403);
+            }
+            if (array_key_exists('logo_path', $attributes)) {
+                $area->update(['logo_path' => $attributes['logo_path']]);
+            } elseif (! $report->exists) {
+                $attributes['logo_path'] = $area->logo_path;
+            }
+            $report->fill($attributes)->save();
+            $this->rememberRbiSignatures($request, $report);
+            $this->syncRelationalRecords($report, $attributes['rows'], $attributes['deceased_rows']);
+        });
+        $request->user()->unsetRelation('barangay');
+    }
+
+    private function uploadedLogoAttributes(Request $request): array
+    {
+        if ($request->boolean('remove_report_logo')) {
+            return ['logo_path' => null];
+        }
+
+        $logo = $request->file('report_logo');
+        if (! $logo) {
+            return [];
+        }
+
+        $name = hash_file('sha256', $logo->getRealPath()).'.'.$logo->extension();
+        $path = $logo->storeAs('rbi-logos', $name);
+        abort_unless($path, 500, 'The RBI logo could not be saved.');
+
+        return ['logo_path' => $path];
+    }
+
     private function formRules(): array
     {
         return [
             'form_section' => ['nullable', Rule::in(['monthly', 'residents', 'deceased'])],
             'no_new_residents' => ['nullable', 'boolean'],
             'reporting_month' => ['required', 'date_format:Y-m'],
+            'report_logo' => ['exclude_if:remove_report_logo,1', 'nullable', 'image', 'mimes:png,jpg,jpeg', 'max:1024', 'dimensions:max_width=2000,max_height=2000'],
+            'remove_report_logo' => ['sometimes', 'boolean'],
             'as_of_date' => ['nullable', 'date'],
             'prepared_by' => ['nullable', 'string', 'max:255'],
+            'prepared_role' => ['nullable', 'string', 'max:100'],
             'attested_by' => ['nullable', 'string', 'max:255'],
             'rows.*.history_record_id' => ['nullable', 'integer', Rule::exists('new_inhabitants', 'id')->where('barangay_id', request()->user()?->barangay_id)],
             'rows.*.source_row_id' => ['nullable', 'uuid'],
@@ -508,101 +599,6 @@ class BarangayRbiUpdateController extends Controller
             'deceased_rows.*.household_id' => ['nullable', 'integer', Rule::exists('households', 'id')->where('barangay_id', request()->user()?->barangay_id)],
             'deceased_rows.*.inhabitant_id' => ['nullable', 'integer', Rule::exists('inhabitants', 'id')->where('barangay_id', request()->user()?->barangay_id)],
         ];
-    }
-
-    private function validateReportSignatures(Request $request, ?BarangayRbiUpdate $report = null, ?string $attestedBy = null): void
-    {
-        $rules = [];
-        foreach (['prepared', 'certified', 'attested'] as $type) {
-            $rules[$type.'_by'] = ['nullable', 'string', 'max:255'];
-            $rules[$type.'_signature_data'] = ['nullable', 'string', 'max:3000000'];
-            $rules[$type.'_signature_upload'] = ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'];
-        }
-        $rules['prepared_role'] = ['nullable', 'string', 'max:100'];
-        $request->validate($rules);
-
-        $errors = [];
-        foreach (['prepared', 'certified', 'attested'] as $type) {
-            $image = $this->signatureImage($request, $type);
-            $path = $report?->{$type.'_signature_path'};
-            if ($type !== 'certified' && ! $image && ! ($path && Storage::exists($path))) {
-                $errors[$type.'_signature_data'] = 'Draw or upload the '.($type === 'prepared' ? 'BHW / Encoder' : 'Punong Barangay').' signature.';
-            }
-        }
-        $attestedBy ??= (string) $request->input('attested_by', $report?->attested_by ?: $request->user()->barangay?->punong_barangay_name);
-        if (trim($attestedBy) === '') {
-            $errors['attested_by'] = 'Enter the Punong Barangay name for the monthly form.';
-        }
-        if ($errors) {
-            throw ValidationException::withMessages($errors);
-        }
-    }
-
-    private function reportSignatureAttributes(Request $request, BarangayRbiUpdate $report): array
-    {
-        $this->validateReportSignatures($request, $report);
-        $attributes = [];
-        foreach (['prepared', 'certified', 'attested'] as $type) {
-            $attributes[$type.'_by'] = trim((string) $request->input($type.'_by', $report->{$type.'_by'}));
-            $attributes[$type.'_signature_path'] = $this->storeSignature($request, $type, $report->{$type.'_signature_path'});
-        }
-        if ($request->has('prepared_role')) {
-            $role = trim((string) $request->input('prepared_role'));
-            $attributes['prepared_role'] = $role === '' ? null : $role;
-        }
-        if (! $attributes['attested_by']) {
-            $attributes['attested_by'] = $request->user()->barangay?->punong_barangay_name;
-        }
-
-        return $attributes;
-    }
-
-    private function signatureImage(Request $request, string $type): ?array
-    {
-        $field = $type.'_signature_data';
-        $upload = $request->file($type.'_signature_upload');
-        $dataUrl = trim((string) $request->input($field));
-        if ($upload && $dataUrl !== '') {
-            throw ValidationException::withMessages([$field => 'Choose either an uploaded image or a drawn signature.']);
-        }
-        if ($upload) {
-            $bytes = file_get_contents($upload->getRealPath());
-            $info = @getimagesizefromstring($bytes);
-            if (! $info || ! in_array($info['mime'], ['image/png', 'image/jpeg'], true) || strlen($bytes) > 2 * 1024 * 1024) {
-                throw ValidationException::withMessages([$type.'_signature_upload' => 'Upload a valid PNG or JPG signature image no larger than 2 MB.']);
-            }
-
-            return [$bytes, $info['mime'] === 'image/png' ? 'png' : 'jpg'];
-        }
-        if ($dataUrl === '') {
-            return null;
-        }
-        if (! preg_match('#^data:image/png;base64,([A-Za-z0-9+/=\r\n]+)$#', $dataUrl, $matches)) {
-            throw ValidationException::withMessages([$field => 'The drawn signature could not be read. Please clear it and sign again.']);
-        }
-
-        $signature = base64_decode(preg_replace('/\s+/', '', $matches[1]), true);
-
-        if ($signature === false || $signature === '' || strlen($signature) > 2 * 1024 * 1024 || ! str_starts_with($signature, "\x89PNG\r\n\x1a\n") || @getimagesizefromstring($signature) === false) {
-            throw ValidationException::withMessages([$field => 'The drawn signature must be a valid PNG image no larger than 2 MB.']);
-        }
-
-        return [$signature, 'png'];
-    }
-
-    private function storeSignature(Request $request, string $type, ?string $currentPath = null): ?string
-    {
-        $image = $this->signatureImage($request, $type);
-        if (! $image) {
-            return $currentPath;
-        }
-        [$bytes, $extension] = $image;
-        $path = 'rbi-signatures/'.Str::uuid().'.'.$extension;
-        if (! Storage::put($path, $bytes)) {
-            throw ValidationException::withMessages([$type.'_signature_data' => 'The signature could not be saved. Please try again.']);
-        }
-
-        return $path;
     }
 
     private function authorizeBarangayReportOwner(Request $request, BarangayRbiUpdate $rbiUpdate): void
@@ -886,7 +882,7 @@ class BarangayRbiUpdateController extends Controller
         foreach ($signatureMedia as $media) {
             $content = isset($media['absolute_path'])
                 ? file_get_contents($media['absolute_path'])
-                : Storage::get($media['path']);
+                : ($media['bytes'] ?? Storage::get($media['path']));
 
             if ($content !== false) {
                 $zip->addFromString('word/media/'.$media['filename'], $content);
@@ -937,11 +933,11 @@ class BarangayRbiUpdateController extends Controller
         $media = collect($signatures)
             ->filter(fn (array $signature): bool => (bool) $signature[0] && Storage::exists($signature[0]))
             ->map(function (array $signature): array {
-                $extension = strtolower(pathinfo($signature[0], PATHINFO_EXTENSION));
-                $extension = in_array($extension, ['png', 'jpg', 'jpeg'], true) ? $extension : 'png';
-
+                $bytes = Storage::get($signature[0]);
+                $framed = \App\Services\SignatureImage::frame($bytes);
+                $extension = !$framed && Storage::mimeType($signature[0]) === 'image/jpeg' ? 'jpg' : 'png';
                 return [
-                    'path' => $signature[0],
+                    'bytes' => $framed ?? $bytes,
                     'relationship' => $signature[1],
                     'filename' => $signature[2].'.'.$extension,
                 ];
@@ -950,7 +946,16 @@ class BarangayRbiUpdateController extends Controller
 
         $sealPath = public_path('images/tomas-oppus-seal.png');
 
-        if (is_file($sealPath)) {
+        if ($rbiUpdate->logo_path && Storage::exists($rbiUpdate->logo_path)) {
+            $size = getimagesizefromstring(Storage::get($rbiUpdate->logo_path));
+            $scale = min(112 / $size[0], 80 / $size[1]) * 9525;
+            $media['report_logo'] = [
+                'path' => $rbiUpdate->logo_path, 'relationship' => 'rId4',
+                'filename' => 'rbi-logo.'.pathinfo($rbiUpdate->logo_path, PATHINFO_EXTENSION),
+                'width' => max(1, (int) round($size[0] * $scale)),
+                'height' => max(1, (int) round($size[1] * $scale)),
+            ];
+        } elseif (is_file($sealPath)) {
             $media['seal'] = [
                 'absolute_path' => $sealPath,
                 'relationship' => 'rId4',
@@ -973,7 +978,9 @@ class BarangayRbiUpdateController extends Controller
 
     private function wordDocumentXml(BarangayRbiUpdate $rbiUpdate, array $signatureMedia): string
     {
-        $mainWidths = array_map(fn ($width) => $width * 135, \App\Support\HouseholdRbi::widths());
+        $widths = $rbiUpdate->formVersion->columnWidths();
+        $tableWidth = array_sum(\App\Support\HouseholdRbi::widths()) * 135;
+        $mainWidths = array_map(fn ($width) => (int) round($tableWidth * $width / array_sum($widths)), $widths);
         $month = strtoupper(optional($rbiUpdate->reporting_month)->format('F Y') ?: 'NOT SET');
         $barangay = $rbiUpdate->barangay_name ?: '____________';
         $pages = collect($this->pdfPages($rbiUpdate));
@@ -982,7 +989,7 @@ class BarangayRbiUpdateController extends Controller
             ->map(function (array $page, int $pageIndex) use ($barangay, $pages, $mainWidths, $month, $rbiUpdate, $signatureMedia): string {
                 $familyRows = collect($page['members'])->pad(1, []);
                 $mainTableRows = [[
-                    'cells' => array_values(\App\Support\HouseholdRbi::fields()),
+                    'cells' => array_values($rbiUpdate->formVersion->memberFields()),
                     'center' => true,
                     'size' => 22,
                     'height' => 850,
@@ -990,7 +997,7 @@ class BarangayRbiUpdateController extends Controller
 
                 foreach ($familyRows->values() as $memberIndex => $row) {
                     $mainTableRows[] = [
-                        'cells' => collect(array_keys(\App\Support\HouseholdRbi::fields()))
+                        'cells' => collect(array_keys($rbiUpdate->formVersion->memberFields()))
                             ->map(fn (string $field): string => match ($field) {
                                 'household_head' => $memberIndex === 0 ? $page['household_head'] : '',
                                 'birth_date' => $this->formatFormDate((string) ($row[$field] ?? '')),
@@ -1032,7 +1039,13 @@ class BarangayRbiUpdateController extends Controller
                     ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
                     : '';
 
-                return $this->wordDocumentHeader($barangay, $page['household_number'] ?? '', $rbiUpdate->accomplishedDate()->format('m/d/Y'))
+                $logo = $signatureMedia['report_logo'] ?? null;
+                $letterhead = $logo
+                    ? $this->wordImageDrawing($logo['relationship'], 'RBI form logo', $documentIdOffset + 3, $logo['width'], $logo['height'], '  '.BarangayRbiUpdate::DOCUMENT_TITLE)
+                    : $this->wordParagraph(BarangayRbiUpdate::DOCUMENT_TITLE, true, true, 22);
+
+                return $letterhead
+                    .$this->wordDocumentHeader($barangay, $page['household_number'] ?? '', $rbiUpdate->accomplishedDate()->format('m/d/Y'))
                     .$this->wordParagraph('Household head: '.$page['household_head'].'    For the month of '.$month.($page['continued'] ? ' — CONTINUED' : ''), false, false, 22)
                     .$this->wordTable($mainTableRows, $mainWidths)
                     .$this->wordParagraph('', false, false, 4)
@@ -1082,8 +1095,7 @@ class BarangayRbiUpdateController extends Controller
 
     private function wordDocumentHeader(string $barangay, string $household, string $date): string
     {
-        $header = $this->wordParagraph('RECORD OF BARANGAY INHABITANTS BY HOUSEHOLD', true, true, 22)
-            .$this->wordParagraph('', false, false, 12);
+        $header = $this->wordParagraph('', false, false, 12);
         foreach ([['A. REGION:', 'VIII'], ['B. PROVINCE:', 'SOUTHERN LEYTE'], ['C. CITY/MUNICIPALITY:', 'TOMAS OPPUS'], ['D. BARANGAY:', $barangay], ['E. HOUSEHOLD NO.:', $household]] as $index => [$label, $value]) {
             $paragraph = $this->wordParagraph(trim($label.' '.$value), false, false, 22);
             if ($index === 4) {
@@ -1101,10 +1113,12 @@ class BarangayRbiUpdateController extends Controller
         string $name,
         int $documentPropertyId,
         int $width = 1800000,
-        int $height = 600000
+        int $height = 360000,
+        string $caption = ''
     ): string {
         $safeName = $this->xlsxEscape($name);
 
+        $captionRun = $caption === '' ? '' : '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:position w:val="'.max(0, (int) round($height / 12700 - 8)).'"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">'.$this->xlsxEscape($caption).'</w:t></w:r>';
         return '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">
             <wp:extent cx="'.$width.'" cy="'.$height.'"/><wp:docPr id="'.$documentPropertyId.'" name="'.$safeName.'"/>
             <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>
@@ -1112,7 +1126,7 @@ class BarangayRbiUpdateController extends Controller
                 <pic:blipFill><a:blip r:embed="'.$relationshipId.'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
                 <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'.$width.'" cy="'.$height.'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
             </pic:pic></a:graphicData></a:graphic>
-        </wp:inline></w:drawing></w:r></w:p>';
+        </wp:inline></w:drawing></w:r>'.$captionRun.'</w:p>';
     }
 
     private function wordTable(array $rows, array $widths, bool $borders = true): string
@@ -1170,9 +1184,10 @@ class BarangayRbiUpdateController extends Controller
         return htmlspecialchars($value, ENT_XML1 | ENT_COMPAT, 'UTF-8');
     }
 
-    private function cleanRows(array $rows): array
+    private function cleanRows(array $rows, ?RbiFormVersion $version = null): array
     {
         $fields = array_merge(['family_key', 'household_id', 'household_number', 'inhabitant_id', 'inhabitant_name', 'history_record_id', 'source_row_id', 'first_saved_at'], array_keys(BarangayRbiUpdate::rowFields()), \App\Support\RbiEntryClassification::fields());
+        $fields = array_merge($fields, array_column($version?->extra_columns ?? [], 'key'));
 
         return collect($rows)
             ->map(fn (array $row): array => \App\Support\HouseholdRbi::normalize($row))
@@ -1305,7 +1320,7 @@ class BarangayRbiUpdateController extends Controller
                     $family->members()->create([
                         'inhabitant_id' => $member['inhabitant_id'] ?: null,
                         'inhabitant_name' => $member['inhabitant_name'],
-                        'details' => collect($member)->only(array_merge(array_keys(\App\Support\HouseholdRbi::fields()), \App\Support\RbiEntryClassification::fields()))->all(),
+                        'details' => collect($member)->only(array_merge(array_keys($report->formVersion->memberFields()), \App\Support\RbiEntryClassification::fields()))->all(),
                         'sex' => $member['sex'] ?: null,
                         'birth_date' => $member['birth_date'] ?: null,
                         'birth_place' => $member['birth_place'] ?: null,
@@ -1346,7 +1361,7 @@ class BarangayRbiUpdateController extends Controller
         return \App\Support\RbiFamilyIdentity::key($row);
     }
 
-    private function pdfPages(BarangayRbiUpdate $report): array
+    private function pdfPages(BarangayRbiUpdate $report, int $memberCapacity = 7, int $deathCapacity = 3): array
     {
         $families = $report->rbiFamilies->map(function (BarangayRbiFamily $family): array {
             return [
@@ -1403,9 +1418,9 @@ class BarangayRbiUpdateController extends Controller
 
         $pages = [];
         foreach ($families as $familyIndex => $family) {
-            $memberChunks = array_chunk($family['members'], 7);
+            $memberChunks = array_chunk($family['members'], $memberCapacity);
             $memberChunks = $memberChunks ?: [[]];
-            $deathChunks = array_chunk($family['deceased'], 3);
+            $deathChunks = array_chunk($family['deceased'], $deathCapacity);
             $deathChunks = $deathChunks ?: [[]];
             $deathStart = count($memberChunks) - 1;
             $pageCount = max(count($memberChunks), $deathStart + count($deathChunks));
@@ -1425,24 +1440,6 @@ class BarangayRbiUpdateController extends Controller
         return $pages;
     }
 
-    private function barangayLogoDataUri(?string $configuredPath): ?string
-    {
-        if ($configuredPath) {
-            if (Storage::exists($configuredPath)) {
-                return $this->storageImageDataUri($configuredPath);
-            }
-
-            $publicPath = public_path(ltrim($configuredPath, '/\\'));
-            if (is_file($publicPath)) {
-                return $this->absoluteImageDataUri($publicPath);
-            }
-        }
-
-        $fallback = public_path('images/tomas-oppus-seal.png');
-
-        return is_file($fallback) ? $this->absoluteImageDataUri($fallback) : null;
-    }
-
     private function storageImageDataUri(?string $path): ?string
     {
         if (! $path || ! Storage::exists($path)) {
@@ -1452,16 +1449,7 @@ class BarangayRbiUpdateController extends Controller
         $mimeType = Storage::mimeType($path) ?: 'image/png';
 
         return $this->canRenderImageType($mimeType)
-            ? 'data:'.$mimeType.';base64,'.base64_encode(Storage::get($path))
-            : null;
-    }
-
-    private function absoluteImageDataUri(string $path): ?string
-    {
-        $mimeType = mime_content_type($path) ?: 'image/png';
-
-        return $this->canRenderImageType($mimeType)
-            ? 'data:'.$mimeType.';base64,'.base64_encode((string) file_get_contents($path))
+            ? \App\Services\SignatureImage::forReport('data:'.$mimeType.';base64,'.base64_encode(Storage::get($path)))
             : null;
     }
 

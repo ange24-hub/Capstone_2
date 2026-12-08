@@ -48,12 +48,42 @@ class RbiSignatureWorkflowTest extends TestCase
         return BarangayRbiUpdate::sole();
     }
 
+    public function test_monthly_form_saves_the_preparer_and_reuses_editable_barangay_signer_names(): void
+    {
+        $this->staff();
+        $form = route('barangay.rbi-updates.residents', ['new' => 1]);
+        $this->get($form)->assertOk()->assertSee('name="prepared_role" type="text" value="BHW / Encoder"', false);
+        $first = $this->payload('monthly') + ['prepared_role' => 'RBI Clerk'];
+        $this->post(route('barangay.rbi-updates.store'), $first)->assertSessionHasNoErrors();
+        $report = BarangayRbiUpdate::sole();
+        $this->assertSame('RBI Clerk', $report->prepared_role);
+        $this->assertSame('Example Encoder', $report->prepared_by);
+
+        $this->get($form)->assertOk()->assertSee('value="Example Secretary"', false)->assertSee('value="Example Captain"', false);
+        $next = array_replace($first, ['reporting_month' => '2026-10', 'rows' => [], 'deceased_rows' => [],
+            'no_new_residents' => '1', 'certified_by' => 'Second Secretary', 'attested_by' => 'Second Captain']);
+        $this->post(route('barangay.rbi-updates.store'), $next)->assertSessionHasNoErrors();
+        $this->get($form)->assertOk()->assertSee('value="Second Secretary"', false)->assertSee('value="Second Captain"', false);
+        $this->get(route('barangay.rbi-updates.residents', ['edit' => $report->id]))->assertOk()
+            ->assertSee('value="Example Secretary"', false)->assertSee('value="Example Captain"', false);
+        $first['prepared_role'] = 'Records Officer';
+        $first['prepared_by'] = 'Second Encoder';
+        $this->put(route('barangay.rbi-updates.update', $report), $first)->assertSessionHasNoErrors();
+        $report->refresh();
+        $this->assertSame('Records Officer', $report->preparedRoleLabel());
+        $this->assertSame('Second Encoder', $report->prepared_by);
+        $this->get($form)->assertSee('value="Second Secretary"', false);
+        $other = Barangay::where('name', 'Looc')->firstOrFail();
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $other->id]))
+            ->get($form)->assertOk()->assertDontSee('Second Secretary')->assertDontSee('Second Captain');
+    }
+
     public function test_resident_and_deceased_saves_ignore_signature_inputs_and_show_no_signature_controls(): void
     {
         $this->staff();
         foreach (['residents', 'deceased'] as $index => $section) {
             $this->get(route('barangay.rbi-updates.'.$section))->assertOk()
-                ->assertDontSee('<canvas', false)->assertDontSee('type="file"', false);
+                ->assertDontSee('<canvas', false)->assertDontSee('name="prepared_signature_upload"', false);
             $payload = $this->payload($section);
             $payload['reporting_month'] = '2026-0'.($index + 8);
             $payload += ['prepared_signature_data' => self::SIGNATURE, 'attested_signature_data' => self::SIGNATURE,
@@ -106,10 +136,10 @@ class RbiSignatureWorkflowTest extends TestCase
         foreach (['prepared', 'certified', 'attested'] as $type) {
             Storage::assertExists($report->{$type.'_signature_path'});
         }
-        $this->get(route('rbi-updates.signature', [$report, 'secretary']))->assertOk()->assertHeader('content-type', 'image/jpeg');
+        $this->get(route('rbi-updates.signature', [$report, 'secretary']))->assertOk()->assertHeader('content-type', 'image/png');
         $this->get(route('rbi-updates.export-pdf', $report))->assertOk()->assertHeader('content-type', 'application/pdf');
         $word = $this->get(route('rbi-updates.export-word', $report))->assertOk()->streamedContent();
-        $this->assertStringContainsString('secretary-signature.jpg', $word);
+        $this->assertStringContainsString('secretary-signature.png', $word);
         $this->assertStringContainsString('certified-signature.png', $word);
     }
 
@@ -121,7 +151,7 @@ class RbiSignatureWorkflowTest extends TestCase
             'prepared_signature_data' => self::SIGNATURE, 'attested_signature_data' => self::SIGNATURE,
         ])->assertSessionHasNoErrors()->assertRedirect(route('barangay.rbi-updates.history'));
         $report->refresh();
-        $this->assertSame('draft', $report->status);
+        $this->assertNotNull($report->consolidated_at);
         $this->assertSame(1, Inhabitant::count());
         $this->assertNotEmpty($report->rows[0]['inhabitant_id']);
         $paths = [$report->prepared_signature_path, $report->attested_signature_path];
@@ -170,6 +200,67 @@ class RbiSignatureWorkflowTest extends TestCase
         $this->assertSame(0, Inhabitant::count());
         $this->assertSame(0, Household::count());
         $this->assertSame([], Storage::allFiles('rbi-signatures'));
+    }
+
+    public function test_signatures_follow_the_signer_across_forms_and_replacement_keeps_the_original(): void
+    {
+        $first = $this->draft();
+        $img = imagecreatetruecolor(560, 300);
+        imagefill($img, 0, 0, imagecolorallocate($img, 241, 232, 209));
+        imagefilledrectangle($img, 415, 88, 507, 105, imagecolorallocate($img, 17, 38, 82));
+        ob_start();
+        imagejpeg($img);
+        $jpeg = ob_get_clean();
+        $preview = $this->post(route('barangay.signature-preview'), ['image' => UploadedFile::fake()->createWithContent('ink.jpg', $jpeg)])
+            ->assertOk()->assertHeader('content-type', 'image/png');
+        $frame = imagecreatefromstring($preview->getContent());
+        $this->assertSame(127, imagecolorat($frame, 0, 0) >> 24);
+        $this->assertLessThan(10, imagecolorat($frame, 180, 36) >> 24);
+        $post = [];
+        foreach (['prepared','certified','attested'] as $slot) {
+            $post[$slot.'_signature_upload'] = UploadedFile::fake()->createWithContent($slot.'.jpg', $jpeg);
+        }
+        $this->post(route('barangay.rbi-updates.submit', $first), $post)->assertSessionHasNoErrors();
+        $first->refresh();
+        $original = Storage::get($first->attested_signature_path);
+        $new = $first->replicate();
+        $new->forceFill(['reporting_month'=>'2026-10-01', 'status'=>'draft', 'submitted_at'=>null,
+            'rows'=>[], 'deceased_rows'=>[], 'prepared_signature_path'=>null, 'certified_signature_path'=>null, 'attested_signature_path'=>null])->save();
+        $view = $this->get(route('barangay.rbi-updates.certification', [$new, 'action'=>'submit']))->assertOk();
+        $saved = $view->viewData('savedSignatures');
+        $this->assertSame('Example Encoder', $saved['prepared']['name']);
+        $population = app(\App\Services\PopulationReportSignatures::class)->savedFor(auth()->user());
+        $this->assertSame('Example Secretary', $population['prepared']['name']);
+        $this->assertSame('Example Captain', $population['submitted']['name']);
+        $this->assertSame($saved['certified']['image'], $population['prepared']['image']);
+        $this->post(route('barangay.rbi-updates.submit', $new), [
+            'confirm_no_activity'=>1, 'prepared_default_token'=>$saved['prepared']['token'],
+            'certified_default_token'=>$saved['certified']['token'],
+            'attested_signature_data'=>self::SIGNATURE,
+        ])->assertSessionHasNoErrors();
+        $new->refresh();
+        $this->assertSame($first->prepared_signature_path, $new->prepared_signature_path);
+        $this->assertNotSame($first->attested_signature_path, $new->attested_signature_path);
+        $this->assertSame($original, Storage::get($first->fresh()->attested_signature_path));
+        $this->assertSame($new->attested_signature_path, \App\Services\SignerDefaults::forUser(auth()->user())['attested']['path']);
+    }
+
+    public function test_new_inhabitants_report_collects_signatures_and_downloads_the_signed_pdf(): void
+    {
+        $staff = $this->staff();
+        $this->post(route('registry.new-inhabitant-monthly-reports.store'), [
+            'reporting_month'=>'2026-10', 'families'=>[['household_number'=>'7', 'members'=>[
+                ['last_name'=>'Sample', 'first_name'=>'Resident', 'sex'=>'Female'],
+            ]]],
+        ])->assertSessionHasNoErrors();
+        $this->get(route('registry.new-inhabitant-monthly-reports.sign', '2026-10'))->assertOk()->assertSee('prepared_signature_upload');
+        $this->post(route('registry.new-inhabitant-monthly-reports.submit', '2026-10'), [
+            'prepared_by'=>'Test Encoder', 'attested_by'=>'Test Captain',
+            'prepared_signature_data'=>self::SIGNATURE, 'attested_signature_data'=>self::SIGNATURE,
+        ])->assertSessionHasNoErrors();
+        $report = BarangayRbiUpdate::where('barangay_user_id', $staff->id)->sole();
+        $this->assertNotNull($report->prepared_signature_path);
+        $this->get(route('registry.new-inhabitant-monthly-reports.pdf', '2026-10'))->assertOk()->assertHeader('content-type','application/pdf');
     }
 
     public function test_another_account_cannot_collect_or_upload_signatures_for_a_report(): void

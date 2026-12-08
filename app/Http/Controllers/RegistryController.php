@@ -20,6 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class RegistryController extends Controller
 {
+    use \App\Services\RbiSigning;
+
     public function movedOut(Request $request): View
     {
         $barangay = $request->user()->barangay;
@@ -256,7 +258,12 @@ class RegistryController extends Controller
             ->whereDate('reporting_month', $month.'-01')->orderBy('source_position')->get();
         abort_if($records->isEmpty(), 404);
 
+        $ids = $records->pluck('submitted_rbi_update_id')->unique();
+        $signedReport = $ids->count() === 1 && $ids->first()
+            ? BarangayRbiUpdate::whereKey($ids->first())->where('barangay_name', $request->user()->barangay->name)->first()
+            : null;
         return Pdf::loadView('registry.new-inhabitants-pdf', [
+            'signedReport' => $signedReport,
             'barangay' => $request->user()->barangay,
             'month' => $month,
             'families' => $records->groupBy('household_number'),
@@ -289,6 +296,17 @@ class RegistryController extends Controller
         return redirect()->to($url)->with('status', 'Report History month loaded. Classify confirmed entries and leave uncertain entries as Needs review. Save your progress, then submit when the classifications are complete.');
     }
 
+    public function signNewMonthlyReport(Request $request, string $month)
+    {
+        abort_unless(preg_match('/^\d{4}-\d{2}$/D', $month), 404);
+        $user = $request->user();
+        abort_unless(NewInhabitant::where('barangay_id', $user->barangay_id)->whereDate('reporting_month', $month.'-01')->exists(), 404);
+        $report = BarangayRbiUpdate::where('barangay_user_id', $user->id)->where('barangay_name', $user->barangay->name)
+            ->whereDate('reporting_month', $month.'-01')->first();
+        return view('registry.sign-month', ['editingReport' => $report, 'barangay' => $user->barangay, 'month' => $month,
+            'savedSignatures' => \App\Services\SignerDefaults::forUser($user)]);
+    }
+
     public function submitNewMonthlyReport(Request $request, string $month): RedirectResponse
     {
         abort_unless(preg_match('/^\d{4}-\d{2}$/', $month), 404);
@@ -299,14 +317,21 @@ class RegistryController extends Controller
         $rows = $this->savedMonthlyRows($records);
 
         DB::transaction(function () use ($request, $month, $records, $rows): void {
-            Barangay::whereKey($request->user()->barangay_id)->lockForUpdate()->firstOrFail();
+            $area = Barangay::whereKey($request->user()->barangay_id)->lockForUpdate()->firstOrFail();
             $report = BarangayRbiUpdate::where('barangay_user_id', $request->user()->id)
                 ->whereDate('reporting_month', $month.'-01')->lockForUpdate()->first()
-                ?? new BarangayRbiUpdate(['barangay_user_id' => $request->user()->id, 'reporting_month' => $month.'-01']);
+                ?? new BarangayRbiUpdate(['barangay_user_id' => $request->user()->id, 'reporting_month' => $month.'-01', 'logo_path' => $area->logo_path,
+                    'rbi_form_version_id' => \App\Models\RbiFormVersion::current()->id]);
+            $extraKeys = array_column($report->formVersion->extra_columns ?? [], 'key');
+            if ($extraKeys && collect($report->rows)->contains(fn ($row) =>
+                collect($row)->only($extraKeys)->contains(fn ($answer) => filled($answer)))) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['reporting_month' => 'Open the saved monthly RBI form to review its additional columns before submitting.']);
+            }
             if ($report->exists && ($report->source_file_name === 'Prepared from existing RBI Report History' || collect($report->rows)->contains(fn ($row) => ! empty($row['entry_type'])))) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['reporting_month' => 'Open the prepared monthly RBI form to save and submit its classifications. This action will not replace the classified entries.']);
             }
-            $report->fill([
+            if (!$report->exists) $report->fill($area->rbiSignerDefaults());
+            $report->fill($this->reportSignatureAttributes($request, $report) + [
                 'barangay_name' => $request->user()->barangay->name,
                 'household_head' => $rows[0]['household_head'] ?? null,
                 'as_of_date' => now()->toDateString(),
@@ -317,6 +342,7 @@ class RegistryController extends Controller
                 'deceased_rows' => [],
                 'submitted_at' => now(),
             ])->save();
+            $this->rememberRbiSignatures($request, $report);
             $report->deceasedRecords()->delete();
             $report->rbiFamilies()->delete();
             foreach ($records->groupBy('household_number')->values() as $position => $members) {

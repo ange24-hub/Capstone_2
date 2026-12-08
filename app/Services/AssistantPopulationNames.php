@@ -25,7 +25,7 @@ class AssistantPopulationNames
 
         if (! $user->hasAnyRole([User::ROLE_BARANGAY, User::ROLE_MUNICIPAL_LGU]) || ! $user->isApproved()
             || ($user->hasRole(User::ROLE_BARANGAY) && ! $user->barangay_id)) {
-            return $this->answer('Only authorized, approved barangay and municipal staff can view these resident name lists.', 'staff_only');
+            return $this->answer('Only authorized, approved barangay and DILG staff can view these resident name lists.', 'staff_only');
         }
 
         $pwd = (bool) preg_match('/\b(?:pwd|persons? with disabilit(?:y|ies))\b/iu', $question);
@@ -50,7 +50,8 @@ class AssistantPopulationNames
         if ($user->hasRole(User::ROLE_BARANGAY) && preg_match('/\b(?:municipal|municipality|all barangays|whole municipality)\b/iu', $question)) {
             return $this->answer('You can only view reports for your assigned barangay.', 'assigned_barangay_only');
         }
-        $areaId = $user->hasRole(User::ROLE_BARANGAY) ? $user->barangay_id : $mentioned->first()?->id;
+        $municipal = $user->hasRole(User::ROLE_MUNICIPAL_LGU);
+        $areaId = $municipal ? $mentioned->first()?->id : $user->barangay_id;
         $section = $pwd ? 'pwd' : 'seniors';
         // Reuse exactly the report's marker/age rules. Names never reach Ollama.
         $report = app(PopulationSummary::class)->build($areaId, $section);
@@ -65,19 +66,27 @@ class AssistantPopulationNames
                 .($areaId === null ? ' ('.$member['barangay'].')' : ''))->implode("\n");
         }
         if ($members->count() > self::LIMIT) {
-            $reply .= "\n".AssistantLanguage::text('Showing the first :limit of :total records. Open the report for the full list.', ['limit' => self::LIMIT, 'total' => $members->count()]);
+            $message = $municipal ? 'Showing the first :limit of :total records.' : 'Showing the first :limit of :total records. Open the report for the full list.';
+            $reply .= "\n".AssistantLanguage::text($message, ['limit' => self::LIMIT, 'total' => $members->count()]);
         }
         $reply .= "\n".AssistantLanguage::text($pwd
             ? 'Based only on recognized PWD remarks. Missing remarks do not confirm absence of disability.'
             : 'Senior citizens are identified from valid birth dates (age 60 or above) or recognized senior-citizen remarks.');
         $reply .= "\n".AssistantLanguage::text('Based on active registered residents matching Consolidated; completeness unverified.');
-        $params = array_filter(['barangay_id' => $areaId, 'section' => $section]);
+        $params = array_filter(['barangay_id' => $areaId]);
+        if ($municipal) {
+            $actions = [['label' => AssistantLanguage::text('Open submitted population reports'),
+                'url' => route('reports.population.submissions.index', $params)]];
+        } else {
+            $params['section'] = $section;
+            $actions = [['label' => AssistantLanguage::text('Open full name list'), 'url' => route('reports.population', $params)],
+                ['label' => AssistantLanguage::text('Download PDF'), 'url' => route('reports.population.pdf', $params)]];
+        }
 
         return ['reply' => $reply, 'mode' => 'database_list', 'scope' => AssistantLanguage::text('RBIM system only'),
             'facts' => ['scope' => $report['scopeLabel'], 'as_of' => $report['generatedAt']->format('Y-m-d'),
                 'category' => $section, 'total_records' => $members->count(), 'displayed_records' => $displayed->count()],
-            'actions' => [['label' => AssistantLanguage::text('Open full name list'), 'url' => route('reports.population', $params)],
-                ['label' => AssistantLanguage::text('Download PDF'), 'url' => route('reports.population.pdf', $params)]],
+            'actions' => $actions,
             'suggestions' => ['Show PWD names', 'Show senior citizen names']];
     }
 

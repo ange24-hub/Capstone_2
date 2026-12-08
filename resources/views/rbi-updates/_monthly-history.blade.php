@@ -1,6 +1,6 @@
 <section class="workflow-card report-history" id="report-history" aria-labelledby="report-history-heading">
     <header class="rbi-history-header">
-        <div><h2 id="report-history-heading">Monthly RBI Form History</h2><p>Open a form, or use More actions to submit and download.</p></div>
+        <div><h2 id="report-history-heading">Monthly forms</h2></div>
         <span class="rbi-history-total">{{ number_format($reportHistoryPage->total()) }} {{ Str::plural('report', $reportHistoryPage->total()) }}</span>
     </header>
     @if($reportHistoryPage->isEmpty())
@@ -23,7 +23,7 @@
                 </div>
                 <div class="rbi-history-card-actions">
                     <a class="rbi-history-view" href="{{ route('rbi-updates.show',$report) }}" aria-label="View {{ $period }} form"><x-app-icon name="document" />View form</a>
-                    <a class="rbi-history-edit" href="{{ route($rbiFormRoute,['edit'=>$report->id]) }}">{{ $report->status===App\Models\BarangayRbiUpdate::STATUS_DRAFT?'Continue draft':'Update form' }}</a>
+                    @include('rbi-updates._history-edit-delete')
                     <details class="rbi-history-more">
                         <summary aria-label="More actions for {{ $period }}">More actions<x-app-icon name="chevron-down" /></summary>
                         <div class="rbi-history-action-menu" aria-label="Actions for {{ $period }}">

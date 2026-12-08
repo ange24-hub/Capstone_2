@@ -93,6 +93,10 @@ class PopulationReportSubmissionController extends Controller
                 throw ValidationException::withMessages(['submission' => 'The report data changed after this preview. Reload and review the updated summary before submitting.']);
             }
             $signed = $preview['snapshot'];
+            if (isset($preview['excel_template_id'])) {
+                $signed['excel_template_id'] = $preview['excel_template_id'];
+                $signed['excel_template_name'] = $preview['excel_template_name'];
+            }
             $signed['signatures'] = $signatures;
             $signed['monitoring']['preparedBy'] = $signatures['prepared']['name'];
             $signed['monitoring']['submittedBy'] = $signatures['submitted']['name'];
@@ -107,6 +111,9 @@ class PopulationReportSubmissionController extends Controller
                 'total_records' => $current['totalRecords'], 'submission_key' => $token,
                 'snapshot' => $signed, 'snapshot_hash' => $snapshots->hash($signed),
                 'content_hash' => $hash, 'submitted_at' => now()]);
+            foreach (\App\Services\SignerDefaults::POPULATION as $key => $slot) {
+                \App\Services\SignerDefaults::remember($user, $slot, $signatures[$key]['name'], null, $saved->id);
+            }
             RegistryActivity::create(['barangay_id' => $user->barangay_id, 'user_id' => $user->id,
                 'description' => 'Population summary '.$saved->reference.' submitted to Municipal DILG/Admin',
                 'changes' => ['record_type' => 'population_report_submission', 'submission_id' => $saved->id,
@@ -189,10 +196,7 @@ class PopulationReportSubmissionController extends Controller
                 ->setPaper('a4', 'portrait')->download($submission->reference.'-population-summary.pdf');
         }
         if ($request->routeIs('reports.population.submissions.excel')) {
-            return response($spreadsheet->build($report, $selectedSection, $reportTitle), 200, [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Content-Disposition' => 'attachment; filename="'.$submission->reference.'-population-summary.xlsx"',
-                'Cache-Control' => 'private, no-store']);
+            return $spreadsheet->download($report, $selectedSection, $reportTitle, $submission->reference.'-population-summary');
         }
         return response()->view('reports.population-submission', compact('report', 'submission', 'selectedSection', 'reportTitle', 'detailGroups')
             + ['printMode' => $request->boolean('print')])->header('Cache-Control', 'private, no-store');

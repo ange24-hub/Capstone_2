@@ -13,9 +13,7 @@
     <section class="dashboard-page municipal-dashboard" aria-labelledby="municipal-dashboard-title">
         <header class="municipal-hero">
             <div class="municipal-hero-copy">
-                <span class="municipal-eyebrow">Municipal Administration <span aria-hidden="true">/</span> Tomas Oppus</span>
                 <h1 id="municipal-dashboard-title"><x-app-icon name="building" /> Municipal overview</h1>
-                <p>A view of barangay reporting, account approvals, and population movement.</p>
             </div>
             <div class="municipal-hero-actions">
                 <a href="{{ route('municipal.barangays.index') }}"><x-app-icon name="directory" />New Inhabitant Report</a>
@@ -27,38 +25,20 @@
             <div class="success rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">{{ session('status') }}</div>
         @endif
 
-        <div class="admin-section-heading">
-            <div><span>Overview</span><h2>Key figures</h2></div>
-            <p>Residents, reports, and areas that may need attention.</p>
-        </div>
         <section class="dashboard-metrics municipal-metrics grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Municipal summary">
-            <x-summary-card label="Registered residents" :value="number_format($barangays->sum('inhabitants_count'))" detail="Resident records across Tomas Oppus" icon="users" tone="primary" />
+            <x-summary-card label="Registered residents" :value="number_format($barangays->sum('inhabitants_count'))" icon="users" tone="primary" />
             <x-summary-card label="Registered households" :value="number_format($barangays->sum('households_count'))" detail="Households with recorded numbers" icon="home" tone="success" />
-            <x-summary-card label="RBI reports received" :value="number_format($rbiUpdates->count())" detail="Submitted barangay reports" icon="form" tone="info" />
+            <x-summary-card label="RBI reports received" :value="number_format($rbiUpdates->count())" icon="form" tone="info" />
             <x-summary-card label="Pending approvals" :value="number_format($secretaryApprovalRequests->count())" detail="Secretary accounts to review" icon="shield" :tone="$secretaryApprovalRequests->isEmpty() ? 'neutral' : 'warning'" />
             <x-summary-card label="Six-month net migration" :value="($analyticsSummary['net_migration_6m'] >= 0 ? '+' : '').number_format($analyticsSummary['net_migration_6m'])" :detail="$analyticsSummary['migration_in_6m'].' in · '.$analyticsSummary['migration_out_6m'].' out'" icon="trend" />
             <x-summary-card label="Priority areas" :value="number_format($analyticsSummary['high_movement_count'])" detail="High-movement barangays" icon="map" :tone="$analyticsSummary['high_movement_count'] > 0 ? 'warning' : 'neutral'" />
         </section>
 
-        <div class="admin-section-heading">
-            <div><span>Navigate</span><h2>Quick access</h2></div>
-        </div>
-        <nav class="municipal-shortcuts" aria-label="Municipal quick access">
-            <a href="{{ route('municipal.approvals.index') }}"><span><x-app-icon name="shield" /></span><div><strong>Account approvals</strong><small>{{ $secretaryApprovalRequests->count() }} awaiting review</small></div><x-app-icon name="arrow-right" /></a>
-            <a href="{{ route('reports.population') }}"><span><x-app-icon name="users" /></span><div><strong>Population reports</strong><small>Review registered residents</small></div><x-app-icon name="arrow-right" /></a>
-            <a href="{{ route('spatial.index') }}"><span><x-app-icon name="map" /></span><div><strong>Household map</strong><small>View locations and hazards</small></div><x-app-icon name="arrow-right" /></a>
-            <a href="{{ route('concerns.summary') }}"><span><x-app-icon name="activity" /></span><div><strong>Concern summary</strong><small>Categories and current status</small></div><x-app-icon name="arrow-right" /></a>
-        </nav>
-
-        <div class="admin-section-heading">
-            <div><span>Review</span><h2>Daily operations</h2></div>
-        </div>
         <div class="municipal-work-grid">
 
         <div class="workflow-card municipal-panel rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" id="secretary-approvals">
             <div class="workflow-head flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
                 <div>
-                    <span class="step-pill">Account Authorization</span>
                     <h2 class="section-title text-lg font-semibold text-slate-900">Secretary approvals</h2>
                     <p>Verify the assigned barangay before approval.</p>
                 </div>
@@ -69,7 +49,6 @@
                 <div class="dashboard-empty-state compact rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600">
                     <span class="municipal-empty-icon"><x-app-icon name="check" /></span>
                     <strong>No secretary accounts awaiting approval</strong>
-                    <span>New secretary registrations will appear here automatically.</span>
                 </div>
             @else
                 <div class="municipal-approval-list grid gap-4 ">
@@ -106,9 +85,7 @@
 
         <div class="workflow-card municipal-panel municipal-directory-summary rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" id="incoming-rbi-reports">
             <div>
-                <span class="step-pill">Barangay Reporting</span>
                 <h2 class="section-title text-lg font-semibold text-slate-900">Barangay reporting</h2>
-                <p>Submission coverage across barangays.</p>
             </div>
             <div class="directory-summary-metrics">
                 <div><strong>{{ $barangays->count() }}</strong><span>Total barangays</span></div>
@@ -132,12 +109,16 @@
         </div>
         </div>
 
+        <nav class="overview-links" aria-label="Municipal quick access">
+            <a href="{{ route('municipal.approvals.index') }}"><x-app-icon name="shield" /> Account approvals</a>
+            <a href="{{ route('reports.population') }}"><x-app-icon name="users" /> Population reports</a>
+            <a href="{{ route('spatial.index') }}"><x-app-icon name="map" /> Household map</a>
+            <a href="{{ route('concerns.summary') }}"><x-app-icon name="activity" /> Concern summary</a>
+        </nav>
         <details class="workflow-card municipal-panel decision-support rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" id="decision-support">
             <summary class="workflow-head flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <span class="step-pill">Planning overview</span>
                     <h2 class="section-title text-lg font-semibold text-slate-900">Planning indicators</h2>
-                    <p>Expand to review recent RBI and movement indicators.</p>
                 </div>
                 <span class="badge inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ $analyticsSummary['high_movement_count'] }} priority area(s)</span>
                 <x-app-icon name="chevron-down" />

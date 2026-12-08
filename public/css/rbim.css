@@ -957,11 +957,11 @@ nav[role="navigation"] svg { width: 18px; height: 18px; }
 .government-stat-card:nth-child(1) { background: linear-gradient(145deg, #fffaf0, #fff 58%); }
 .government-stat-card:nth-child(2) { border-top-color: #1769a0; background: linear-gradient(145deg, #f2f8fc, #fff 58%); }
 .government-stat-card:nth-child(3) { border-top-color: #18816d; background: linear-gradient(145deg, #f0faf7, #fff 58%); }
-.government-stat-card:nth-child(4) { border-top-color: #745c9c; background: linear-gradient(145deg, #f7f4fb, #fff 58%); }
+.government-stat-card:nth-child(4) { border-top-color: #166d75; background: linear-gradient(145deg, #f4f9f8, #fff 58%); }
 .government-stat-card:nth-child(1) .stat-symbol { border-color: #ead394; background: #fff3d4; color: #8a6107; }
 .government-stat-card:nth-child(2) .stat-symbol { border-color: #bfd7e8; background: #e8f3fa; color: #145b89; }
 .government-stat-card:nth-child(3) .stat-symbol { border-color: #baddd4; background: #e6f6f1; color: #116b59; }
-.government-stat-card:nth-child(4) .stat-symbol { border-color: #d4c9e5; background: #f0eafb; color: #60498a; }
+.government-stat-card:nth-child(4) .stat-symbol { border-color: #c2dcd8; background: #eaf5f3; color: #19384e; }
 .stat-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #65788a; font-size: 8px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
 .stat-symbol { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid #c4d5e1; border-radius: 50%; background: #f3f7fa; color: #175781; font-size: 7px; }
 .government-stat-card > strong { display: block; margin-top: 9px; color: #092f4e; font-size: 30px; line-height: 1; }

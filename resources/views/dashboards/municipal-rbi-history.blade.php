@@ -6,7 +6,7 @@
 <section id="history-experiment" aria-labelledby="rbi-history-title">
     <header class="history-heading">
         <div><span class="history-eyebrow">Municipal administration · All barangays</span><h1 id="rbi-history-title">RBI report history</h1><p>Review the recorded reporting months and resident entry classifications for each barangay.</p></div>
-        <a class="button secondary-button" href="{{ route('municipal.prediction-forecast') }}">Prediction analytics</a>
+        <a class="button secondary-button" href="{{ route('municipal.prediction-forecast') }}">Population forecast</a>
     </header>
     <p>Imported history and saved monthly forms are listed for review. Classified in-migration entries in saved forms feed the forecast by first-save month, including drafts. Unclassified entries need review.</p>
     <div class="history-metrics">

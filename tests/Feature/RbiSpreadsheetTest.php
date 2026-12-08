@@ -85,7 +85,7 @@ class RbiSpreadsheetTest extends TestCase
                 $this->assertStringContainsString('<rowBreaks count="3"', $sheet);
                 $this->assertStringContainsString('A10:D10', $sheet);
                 $this->assertStringContainsString('E10:E11', $sheet);
-                $this->assertSame($png, $zip->getFromName('xl/media/secretary.png'));
+                $this->assertSame(\App\Services\SignatureImage::frame($png), $zip->getFromName('xl/media/secretary.png'));
                 $this->assertStringContainsString('r:embed="secretary"', $zip->getFromName('xl/drawings/drawing1.xml'));
                 $this->assertStringContainsString('../media/secretary.png', $zip->getFromName('xl/drawings/_rels/drawing1.xml.rels'));
                 $this->assertNotFalse($zip->getFromName('xl/styles.xml'));

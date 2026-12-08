@@ -1,0 +1,154 @@
+@layer interface-type {
+    #main-content :is(.payment-history-header, .concern-page-heading, .registry-workspace > .page-head):has(h1) {
+        background: var(--office-heading) !important;
+        border: 1px solid #bddad1 !important;
+        border-radius: 12px !important;
+        box-shadow: none !important;
+    }
+    #main-content :is(.workspace-page-approvals, .workspace-page-documents, .workspace-page-create, .workspace-page-history, .concern-inbox, .concern-entry) .workspace-heading-emblem {
+        display: grid !important;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        border-radius: 8px;
+        background: #fff !important;
+        color: var(--office-accent) !important;
+    }
+    #main-content :is(.workspace-page-approvals, .workspace-page-documents) .government-card-header {
+        background: #f0f6f8 !important;
+        border-bottom: 1px solid var(--office-line) !important;
+        padding: 16px 20px !important;
+    }
+    #main-content .government-count-badge.is-pending { background: var(--office-wheat) !important; border-color: #e2c58e !important; }
+    #main-content .government-count-badge.is-clear { background: var(--office-selected) !important; border-color: #b5d2c7 !important; }
+    #main-content .resident-rbi-note[data-verification="matched"] { background: #eaf4ee !important; border-color: #b5d2c7 !important; }
+    #main-content .resident-rbi-note[data-verification="review"] { background: var(--office-wheat) !important; border-color: #e2c58e !important; }
+    #main-content .resident-rbi-note a { text-decoration: underline !important; text-underline-offset: 3px; }
+    #main-content :is(.government-empty-state, .rbi-history-empty) { background: #f3f7f8 !important; border-color: var(--office-line) !important; }
+
+    .concern-inbox .concern-status-summary {
+        display: grid !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+    #main-content .concern-inbox .concern-status-card {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 8px;
+        padding: 12px 14px !important;
+        border-color: var(--office-line) !important;
+        border-radius: 9px !important;
+        box-shadow: none !important;
+        background: #f6f8fa !important;
+    }
+    #main-content .concern-inbox .concern-status-card[data-status="submitted"] { background: var(--office-sky) !important; }
+    #main-content .concern-inbox .concern-status-card[data-status="under_review"] { background: var(--office-wheat) !important; }
+    #main-content .concern-inbox .concern-status-card:is([data-status="in_progress"], [data-status="resolved"]) { background: var(--office-selected) !important; }
+    .concern-status-card .concern-status-symbol {
+        display: grid !important;
+        position: static !important;
+        place-items: center;
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: center;
+        width: 30px !important;
+        height: 30px !important;
+        margin: 0 !important;
+        border-radius: 7px !important;
+        background: #fff !important;
+        color: var(--office-accent) !important;
+    }
+    .concern-status-card .concern-status-symbol .app-icon { width: 17px; height: 17px; }
+    .concern-status-card p { grid-column: 1; grid-row: 1; margin: 0 !important; font-weight: 500; }
+    .concern-status-card strong { grid-column: 1; grid-row: 2; margin: 0 !important; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .concern-list-panel {
+        min-width: 0;
+        background: #fff;
+        border: 1px solid var(--office-line) !important;
+        padding: clamp(12px, 2.4vw, 20px) !important;
+        border-radius: 12px;
+    }
+    .concern-list-panel h2 {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px 16px;
+        margin: 0 0 12px !important;
+        font-size: 19px !important;
+        font-weight: 650 !important;
+        scroll-margin-top: 18px;
+    }
+    .concern-list-panel h2 small { font-size: 13px !important; font-weight: 500; }
+    .concern-list-filters {
+        display: grid !important;
+        grid-template-columns: minmax(140px, 1.4fr) repeat(2, minmax(110px, 1fr)) minmax(0, max-content);
+        align-items: end;
+        gap: 10px !important;
+        padding: 12px !important;
+        margin: 0 0 14px !important;
+        border-radius: 8px;
+        background: #f1f6f7;
+    }
+    .concern-list-filters :is(input, select) { width: 100% !important; margin: 0 !important; min-height: 44px !important; }
+    .concern-filter-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .concern-filter-actions :is(a, button) { margin: 0 !important; min-height: 44px !important; }
+    .concern-list-empty { margin: 0 !important; padding: 18px !important; border: 1px dashed var(--office-line) !important; border-radius: 8px; background: #f6f9fa; }
+    .concern-entry-form { border-color: var(--office-line) !important; }
+    #main-content .concern-entry .concern-emergency-note { background: var(--office-wheat) !important; border-left: 4px solid var(--office-gold) !important; }
+
+    #main-content :is(.concern-list-panel, .workspace-documents-panel, .payment-history-card, .history-detail, .concern-area-panel, .workspace-page-history) table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    #main-content :is(.concern-list-panel, .workspace-documents-panel, .payment-history-card, .history-detail, .concern-area-panel, .workspace-page-history) thead th {
+        color: #111 !important;
+        background: #e3efef !important;
+        border-bottom: 1px solid #c2d7d4 !important;
+    }
+    #main-content :is(.concern-list-panel, .workspace-documents-panel, .payment-history-card, .history-detail, .concern-area-panel, .workspace-page-history) tbody tr:nth-child(even) :is(td, th[scope="row"]) {
+        background: #f6f9fa !important;
+    }
+    #main-content :is(.concern-list-panel, .payment-history-card) .table-wrap {
+        border: 1px solid var(--office-line) !important;
+        border-radius: 8px !important;
+    }
+    #main-content :is(.concern-list-panel, .payment-history-card, .history-detail) td > a {
+        text-decoration: underline !important;
+        text-underline-offset: 3px;
+    }
+
+    #main-content .rbi-history-sections a[aria-current] {
+        background: var(--office-selected) !important;
+        color: #111 !important;
+        border-color: #a6c8bc !important;
+    }
+    #main-content :is(.rbi-history-card, .history-metrics > article) {
+        border-color: var(--office-line) !important;
+        border-radius: 9px !important;
+        box-shadow: none !important;
+    }
+    #main-content .rbi-history-month-icon { background: var(--office-sky) !important; color: #111 !important; }
+    #main-content .history-metrics > article:nth-child(1) { background: var(--office-selected) !important; }
+    #main-content .history-metrics > article:nth-child(2) { background: var(--office-sky) !important; }
+    #main-content .history-metrics > article:nth-child(3) { background: var(--office-wheat) !important; }
+    #main-content .population-builder-controls {
+        background: #f0f6f8 !important;
+        border-color: var(--office-line) !important;
+        border-radius: 9px !important;
+        box-shadow: none !important;
+    }
+    #main-content .population-builder-stats > div { background: var(--office-selected) !important; border-color: var(--office-line) !important; }
+    #main-content .population-builder-stats > div:nth-child(2n) { background: var(--office-sky) !important; }
+
+    @media (max-width: 950px) {
+        .concern-inbox .concern-status-summary { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+        .concern-list-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 580px) {
+        .concern-inbox .concern-status-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        .concern-list-filters > :is(:first-child, .concern-filter-actions) { grid-column: 1 / -1; }
+        .concern-list-filters label { display: block; }
+    }
+}

@@ -50,7 +50,7 @@ html.municipal-ui #home-landing #home-title { max-width: 600px !important; margi
 #home-landing .landing-service-card { --service-color: #2d5eac; --service-bg: #edf3ff; display: flex !important; flex-direction: column !important; align-items: flex-start !important; padding: 25px 23px !important; border-radius: 12px !important; transition: background 180ms ease, transform 180ms ease !important; }
 #home-landing .landing-service-card + .landing-service-card { border-left: 1px solid #e9edf3 !important; }
 #home-landing .landing-service-card:hover { background: var(--service-bg) !important; transform: translateY(-3px) !important; }
-#home-landing .landing-service-violet { --service-color: #6d59a5; --service-bg: #f3effa; }
+#home-landing .landing-service-violet { --service-color: #166d75; --service-bg: #eaf5f3; }
 #home-landing .landing-service-teal { --service-color: #267c73; --service-bg: #ecf6f3; }
 #home-landing .landing-service-top { display: flex !important; width: 100% !important; align-items: center !important; justify-content: space-between !important; }
 #home-landing .landing-service-icon { display: grid !important; place-items: center !important; color: var(--service-color) !important; background: var(--service-bg) !important; width: 46px !important; height: 46px !important; border-radius: 12px !important; }

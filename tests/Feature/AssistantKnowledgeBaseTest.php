@@ -27,7 +27,7 @@ class AssistantKnowledgeBaseTest extends TestCase
 
     public function test_all_reviewed_questions_answer_as_guidance_for_each_role_without_model_calls_or_record_writes(): void
     {
-        $this->assertCount(66, AssistantKnowledgeBase::entries());
+        $this->assertCount(250, AssistantKnowledgeBase::entries());
         foreach ([User::ROLE_RESIDENT, User::ROLE_BARANGAY, User::ROLE_MUNICIPAL_LGU] as $role) {
             $user = $this->user($role);
             $before = User::orderBy('id')->get()->toArray();
@@ -36,7 +36,10 @@ class AssistantKnowledgeBaseTest extends TestCase
                     ->assertOk()->assertJsonPath('faq_id', $id)->assertJsonPath('mode', 'system_guidance')
                     ->assertJsonMissingPath('facts')->assertJsonPath('previous_question', null);
                 $this->assertNotEmpty($response->json('reply'), $role.': '.$question);
-                foreach ($response->json('actions') as $action) $this->get($action['url'])->assertOk();
+                foreach ($response->json('actions') as $action) {
+                    $actionResponse = $this->get($action['url']);
+                    $this->assertTrue($actionResponse->isOk(), $role.' FAQ '.$id.' action '.$action['url'].' returned '.$actionResponse->getStatusCode());
+                }
             }
             $this->assertSame($before, User::orderBy('id')->get()->toArray());
         }
@@ -63,7 +66,7 @@ class AssistantKnowledgeBaseTest extends TestCase
     {
         $user = $this->user(User::ROLE_MUNICIPAL_LGU);
         foreach ([15 => ['13-digit', 'PDF is not accepted'], 26 => ['current database snapshot', 'cannot reconstruct historical'],
-            42 => ['does not implement a dedicated senior/PWD household filter'], 46 => ['Weighted Moving Average', '3 to 6', 'MAPE', 'not AI or ML'],
+            42 => ['does not implement a dedicated senior/PWD household filter'], 46 => ['Weighted Moving Average', 'three latest consecutive semesters', 'weights 1, 2, 3', 'MAE and RMSE', 'no longer forecasts migration'],
             47 => ['does not identify which resident'], 51 => ['does not continuously track'],
             52 => ['cannot edit official migration records'], 53 => ['does not submit PSA']] as $id => $phrases) {
             $response = $this->actingAs($user)->postJson(route('assistant.chat'), ['message' => AssistantKnowledgeBase::entries()[$id][0]])->assertOk();
@@ -95,6 +98,10 @@ class AssistantKnowledgeBaseTest extends TestCase
         foreach (AssistantKnowledgeBase::entries() as $id => [$question]) {
             $this->actingAs($user)->postJson(route('assistant.chat'), ['message' => $question, 'language' => 'ceb'])
                 ->assertOk()->assertJsonPath('reply', $translations[$id])->assertJsonMissingPath('facts');
+        }
+        foreach (require resource_path('assistant/faq-variants.php') as [$sourceId, , $bisayaQuestion]) {
+            $this->actingAs($user)->postJson(route('assistant.chat'), ['message' => $bisayaQuestion, 'language' => 'ceb'])
+                ->assertOk()->assertJsonPath('reply', $translations[$sourceId])->assertJsonMissingPath('facts');
         }
         foreach (['unsa ang rbim' => 1, 'unsaon pag upload sa proof of payment' => 15, 'unsa ang purpose sa gis map' => 40] as $question => $id) {
             $this->postJson(route('assistant.chat'), ['message' => $question])->assertOk()->assertJsonPath('faq_id', $id);

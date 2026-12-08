@@ -1,14 +1,19 @@
-@php($usesPublicLayout = auth()->guest() || request()->routeIs('home'))
+@php($isHome = request()->routeIs('home'))
+@php($usesPublicLayout = auth()->guest() || $isHome)
 <!doctype html>
 <html lang="en" class="municipal-ui">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#142d4e">
+    <meta name="theme-color" content="#15594e">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="preload" href="{{ asset('fonts/inter/InterVariable.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ asset('fonts/roboto/RobotoLatin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <title>{{ config('app.name', 'RBIM') }} | Municipality of Tomas Oppus</title>
-    <style>@layer print-overrides, system-ui, navy-palette, portal, civic, workspace-headers, theme, base, components, utilities;</style>
+    @if($isHome)
+        <style>@layer print-overrides, tailwind-workspace, system-ui, navy-palette, portal, civic, workspace-headers, theme, base, components, utilities, interface-type;</style>
+    @else
+        <style>@layer interface-type, print-overrides, tailwind-workspace, system-ui, navy-palette, portal, civic, workspace-headers, theme, base, components, utilities;</style>
+    @endif
     <link rel="stylesheet" href="{{ asset('css/professional-workspace.css') }}?v={{ filemtime(public_path('css/professional-workspace.css')) }}" media="screen">
     @if(request()->routeIs('barangay.document-requests.index'))
         <link rel="stylesheet" href="{{ asset('css/document-requests.css') }}?v={{ filemtime(public_path('css/document-requests.css')) }}" media="screen">
@@ -35,14 +40,25 @@
     @stack('head')
     <link rel="stylesheet" href="{{ asset('css/system-ui.css') }}?v={{ filemtime(public_path('css/system-ui.css')) }}" media="screen">
     <link rel="stylesheet" href="{{ asset('css/portal-polish.css') }}?v={{ filemtime(public_path('css/portal-polish.css')) }}" media="screen">
+    @if(!$usesPublicLayout)
+        <link rel="stylesheet" href="{{ asset('css/workspace-pages.css') }}?v={{ filemtime(public_path('css/workspace-pages.css')) }}" media="screen">
+    @endif
+    @if(request()->routeIs('login', 'register'))
+        <link rel="stylesheet" href="{{ asset('css/portal-access.css') }}?v={{ filemtime(public_path('css/portal-access.css')) }}" media="screen">
+    @endif
+    @if(request()->routeIs('dashboard.barangay', 'dashboard.municipal', 'dashboard.resident'))
+        <link rel="stylesheet" href="{{ asset('css/overview.css') }}?v={{ filemtime(public_path('css/overview.css')) }}" media="screen">
+    @endif
 </head>
-<body @if(!$usesPublicLayout) class="professional-shell {{ !request()->routeIs('barangay.rbi-updates.*', 'rbi-updates.*') ? 'professional-content' : '' }} role-{{ str_replace('_', '-', auth()->user()->role) }} {{ request()->routeIs('dashboard.barangay', 'dashboard.municipal', 'dashboard.resident') ? 'dashboard-workspace' : '' }} {{ request()->routeIs('barangay.registry.*', 'registry.*', 'barangay.document-requests.index', 'migration.dashboard', 'municipal.prediction-forecast', 'spatial.index') ? 'wide-workspace' : '' }} {{ !request()->routeIs('dashboard.*') ? 'focused-workspace' : '' }}" @else class="professional-public" @endif>
+<body @if(!$usesPublicLayout) class="professional-shell {{ request()->routeIs('spatial.index') ? '' : 'tailwind-workspace' }} {{ !request()->routeIs('barangay.rbi-updates.*', 'rbi-updates.*') ? 'professional-content' : '' }} role-{{ str_replace('_', '-', auth()->user()->role) }} {{ request()->routeIs('dashboard.barangay', 'dashboard.municipal', 'dashboard.resident') ? 'dashboard-workspace' : '' }} {{ request()->routeIs('barangay.registry.*', 'registry.*', 'barangay.document-requests.index', 'migration.dashboard', 'municipal.prediction-forecast', 'spatial.index') ? 'wide-workspace' : '' }} {{ !request()->routeIs('dashboard.*') ? 'focused-workspace' : '' }}" @elseif($isHome) class="professional-public" @else class="professional-public tailwind-workspace" @endif>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     @if($usesPublicLayout)
         <div class="public-shell">
-            <div class="ph-government-bar">
-                <div><span>Republic of the Philippines</span><span>Municipality of Tomas Oppus, Southern Leyte</span></div>
-            </div>
+            @if($isHome)
+                <div class="ph-government-bar">
+                    <div><span>Republic of the Philippines</span><span>Municipality of Tomas Oppus, Southern Leyte</span></div>
+                </div>
+            @endif
             <header class="public-site-header">
                 <div class="public-header-inner">
                     <a class="public-brand" href="{{ route('home') }}">
@@ -50,14 +66,14 @@
                             <img src="{{ asset('images/tomas-oppus-seal.png') }}" alt="Municipality of Tomas Oppus seal">
                         </span>
                         <span class="public-brand-copy">
-                            <small>Official Website of the</small>
+                            @if($isHome)<small>Official Website of the</small>@endif
                             <strong>Municipality of Tomas Oppus</strong>
                             <em>Southern Leyte</em>
                         </span>
                     </a>
                     <nav class="public-nav" aria-label="Public navigation">
                         <a href="{{ route('home') }}" @if(request()->routeIs('home')) aria-current="page" @endif>Home</a>
-                        <a href="{{ route('home') }}#about">About</a>
+                        <a href="{{ route('home') }}#about">{{ $isHome ? 'About' : 'How to register' }}</a>
                         @auth
                             <a class="public-login-link" href="{{ route('dashboard') }}">Dashboard</a>
                         @else
@@ -72,18 +88,20 @@
                 @yield('content')
             </main>
             <footer class="public-footer">
-                <div class="public-footer-main">
-                    <div class="public-footer-brand">
-                        <span class="seal-crop footer-seal"><img src="{{ asset('images/tomas-oppus-seal.png') }}" alt=""></span>
-                        <div><strong>Municipal Government of Tomas Oppus</strong><span>Serving the people through accessible and responsible digital governance.</span></div>
+                @if($isHome)
+                    <div class="public-footer-main">
+                        <div class="public-footer-brand">
+                            <span class="seal-crop footer-seal"><img src="{{ asset('images/tomas-oppus-seal.png') }}" alt=""></span>
+                            <div><strong>Municipal Government of Tomas Oppus</strong><span>Serving the people through accessible and responsible digital governance.</span></div>
+                        </div>
+                        <div class="public-footer-meta">
+                            <strong>Registry of Barangay Inhabitants Management</strong>
+                            <span>Authorized public service portal · Municipality of Tomas Oppus</span>
+                        </div>
                     </div>
-                    <div class="public-footer-meta">
-                        <strong>Registry of Barangay Inhabitants Management</strong>
-                        <span>Authorized public service portal · Municipality of Tomas Oppus</span>
-                    </div>
-                </div>
+                @endif
                 <div class="public-footer-bottom">
-                    <span>© {{ now()->year }} Municipality of Tomas Oppus. All rights reserved.</span>
+                    <span>© {{ now()->year }} Municipality of Tomas Oppus{{ $isHome ? '. All rights reserved.' : '' }}</span>
                     <span>Southern Leyte, Philippines</span>
                 </div>
             </footer>
@@ -104,16 +122,6 @@
                 </a>
                 @include('layouts.navigation')
                 <div class="sidebar-spacer"></div>
-                <div class="sidebar-account">
-                    <span class="account-avatar">{{ str(auth()->user()->name)->substr(0, 1)->upper() }}</span>
-                    <div>
-                        <strong>{{ auth()->user()->name }}</strong>
-                        <span>{{ auth()->user()->roleLabel() }}</span>
-                        @if (auth()->user()->barangay)
-                            <small>Barangay {{ auth()->user()->barangay->name }}</small>
-                        @endif
-                    </div>
-                </div>
             </aside>
             <button class="sidebar-backdrop" type="button" aria-label="Close navigation" data-sidebar-close></button>
             <div class="app-main min-w-0 bg-slate-50">
@@ -125,14 +133,14 @@
                         <button class="mobile-menu-button" type="button" aria-label="Open navigation" aria-controls="app-sidebar" aria-expanded="false" data-sidebar-toggle>
                             <x-app-icon name="menu" />
                         </button>
-                        <div class="portal-header-identity"><span>Municipality of Tomas Oppus</span><strong>{{ auth()->user()->hasRole(App\Models\User::ROLE_MUNICIPAL_LGU) ? 'Municipal administrator' : auth()->user()->roleLabel() }}</strong></div>
+                        <div class="portal-header-identity"><strong>{{ auth()->user()->hasRole(App\Models\User::ROLE_MUNICIPAL_LGU) ? 'Municipal administrator' : auth()->user()->roleLabel() }}</strong>@if(auth()->user()->barangay)<span>Barangay {{ auth()->user()->barangay->name }}</span>@endif</div>
                     </div>
                     <div class="app-header-meta">
                         <time class="header-date" data-ph-header-date aria-label="Device local date and time"></time>
                         @if(auth()->user()->hasAnyRole([App\Models\User::ROLE_BARANGAY, App\Models\User::ROLE_MUNICIPAL_LGU]))
                             <a class="header-user profile-navigation-trigger" href="{{ route('profile.edit') }}" title="Profile Info" aria-label="Profile Info: {{ auth()->user()->name }}" @if(request()->routeIs('profile.*')) aria-current="page" @endif>
                                 <span class="profile-navigation-avatar" aria-hidden="true">{{ str(auth()->user()->name)->substr(0, 1)->upper() }}</span>
-                                <span class="profile-navigation-copy"><span class="profile-navigation-name">{{ auth()->user()->name }}</span><span class="profile-navigation-label">Profile Info</span></span>
+                                <span class="profile-navigation-copy"><span class="profile-navigation-name">{{ auth()->user()->name }}</span></span>
                                 <x-app-icon name="arrow-right" class="profile-navigation-arrow" />
                             </a>
                         @else
@@ -145,11 +153,6 @@
                     </div>
                 </header>
                 <main class="app-content min-w-0" id="main-content" tabindex="-1">
-                    <nav class="workspace-location" aria-label="Page location" hidden data-page-location>
-                        <a href="{{ route('dashboard') }}">Workspace</a>
-                        <span aria-hidden="true">/</span>
-                        <span aria-current="page" data-page-location-title></span>
-                    </nav>
                     @yield('content')
                 </main>
                 <footer class="app-footer @hasSection('footer-reminder') app-footer-with-reminder @endif">
@@ -184,8 +187,6 @@
                 syncCollapse();
                 const pageTitle = document.querySelector('#main-content h1')?.textContent.trim();
                 if (pageTitle) {
-                    document.querySelector('[data-page-location-title]').textContent = pageTitle;
-                    document.querySelector('[data-page-location]').hidden = {{ request()->routeIs('dashboard.*') ? 'true' : 'false' }};
                     document.title = `${pageTitle} | RBIM · Tomas Oppus`;
                 }
                 document.querySelectorAll('.side-nav a').forEach((link) => {

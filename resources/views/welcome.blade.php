@@ -17,7 +17,6 @@
                 <p class="landing-eyebrow"><span aria-hidden="true"></span> Official Digital Services Portal</p>
                 <h1 id="home-title"><span>Smart Barangay</span> <span class="landing-title-accent">Information System</span></h1>
                 <p class="landing-subtitle">for Population and Governance Management</p>
-                <p class="landing-description">Your barangay, closer to you. Request documents, keep track of services, and connect with your local government in one place.</p>
                 <div class="landing-actions">
                     @auth
                         <a href="{{ route('dashboard') }}" class="landing-button landing-button-primary">Go to your dashboard <x-app-icon name="arrow-right" /></a>

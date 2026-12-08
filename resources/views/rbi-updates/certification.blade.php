@@ -6,6 +6,7 @@
 @endpush
 
 @push('scripts')
+    <script src="{{ asset('js/signature-preview.js') }}" defer></script>
     <script src="{{ asset('js/rbi-signatures.js') }}?v={{ filemtime(public_path('js/rbi-signatures.js')) }}" defer></script>
 @endpush
 

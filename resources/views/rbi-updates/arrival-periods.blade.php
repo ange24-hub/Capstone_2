@@ -2,7 +2,7 @@
 @section('content')
 <section class="dashboard-page grid gap-6">
     <header class="page-head"><x-workspace-heading icon="trend" label="RBI Forms"><h1>RBI entry classification</h1><p>Review the resident entries recorded for Barangay {{ $barangay->name }}.</p></x-workspace-heading></header>
-    <div class="toolbar"><a class="button secondary-button" href="{{ auth()->user()->hasRole(App\Models\User::ROLE_BARANGAY) ? route('barangay.rbi-updates.history') : route('municipal.barangays.index') }}">Back to reports</a>@if(auth()->user()->hasRole(App\Models\User::ROLE_MUNICIPAL_LGU))<a class="button secondary-button" href="{{ route('municipal.prediction-forecast', ['barangay_id'=>$barangay->id]) }}">Prediction analytics</a>@endif</div>
+    <div class="toolbar"><a class="button secondary-button" href="{{ auth()->user()->hasRole(App\Models\User::ROLE_BARANGAY) ? route('barangay.rbi-updates.history') : route('municipal.barangays.index') }}">Back to reports</a>@if(auth()->user()->hasRole(App\Models\User::ROLE_MUNICIPAL_LGU))<a class="button secondary-button" href="{{ route('municipal.prediction-forecast', ['barangay_id'=>$barangay->id]) }}">Population forecast</a>@endif</div>
     @if(session('status'))<div class="success" role="status">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="errors" role="alert">{{ $errors->first() }}</div>@endif
     @if($historyMonths->isNotEmpty() || $undatedHistoryCount)

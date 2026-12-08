@@ -44,7 +44,7 @@
   .municipal-ui .focused-workspace .app-content article.concern-status-card.rounded-xl.border.bg-white strong { font-size:30px !important; font-weight:650 !important; color:#24465f !important; }
   .municipal-ui .focused-workspace .app-content article.concern-status-card.rounded-xl.border.bg-white[data-status="resolved"] { background:linear-gradient(145deg,#fff,#edf8f1) !important; border-bottom-color:#7ab49d !important; }
   .municipal-ui .focused-workspace .app-content article.concern-status-card.rounded-xl.border.bg-white[data-status="under_review"] { background:linear-gradient(145deg,#fff,#fff6e7) !important; border-bottom-color:#d8b474 !important; }
-  .municipal-ui .focused-workspace .app-content article.concern-status-card.rounded-xl.border.bg-white[data-status="in_progress"] { background:linear-gradient(145deg,#fff,#f4f0fc) !important; border-bottom-color:#a396c8 !important; }
+  .municipal-ui .focused-workspace .app-content article.concern-status-card.rounded-xl.border.bg-white[data-status="in_progress"] { background:linear-gradient(145deg,#fff,#eaf5f3) !important; border-bottom-color:#669b9d !important; }
   .municipal-ui .focused-workspace .app-content .concern-status { font-weight:600 !important; color:#315c7c !important; background:#edf4fc !important; border-color:#cfdfed !important; }
   .municipal-ui .focused-workspace .app-content .concern-status[data-status="resolved"] { color:#226549 !important; background:#eaf7ef !important; border-color:#c8e6d4 !important; }
   .municipal-ui .focused-workspace .app-content .concern-status[data-status="under_review"] { color:#855815 !important; background:#fff6e5 !important; border-color:#ead7b4 !important; }
@@ -155,7 +155,7 @@
   .municipal-ui body #main-content .concern-status-symbol .app-icon { width:18px; height:18px; }
   .municipal-ui body #main-content .concern-status-card > p { padding-right:35px; }
   .municipal-ui body #main-content .concern-status-card[data-status="under_review"] .concern-status-symbol { background:#f9edcf; color:#88621b; }
-  .municipal-ui body #main-content .concern-status-card[data-status="in_progress"] .concern-status-symbol { background:#ece5f7; color:#7356a8; }
+  .municipal-ui body #main-content .concern-status-card[data-status="in_progress"] .concern-status-symbol { background:#eaf5f3; color:#166d75; }
   .municipal-ui body #main-content .concern-status-card[data-status="resolved"] .concern-status-symbol { background:#dcefe3; color:#28704f; }
   .municipal-ui body #main-content .concern-status-card[data-status="closed"] .concern-status-symbol { background:#e8edf2; color:#5b7080; }
   .municipal-ui body #main-content .table-wrap:not(.rbi-source-table):not(:where(.rbi-source-table *)) thead th {

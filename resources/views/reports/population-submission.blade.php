@@ -8,6 +8,7 @@
 <style>@include('reports._population-monitoring-styles')</style>
 @endpush
 @section('content')
+    @if(isset($report['excel_template_name']) && !$printMode)<p class="field-help">Saved Excel layout: <strong>{{ $report['excel_template_name'] }}</strong></p>@endif
 <section class="population-report population-spreadsheet population-report-monitoring population-workspace">
     <header class="population-submission-toolbar">
         <h1>Submitted Population Summary · {{ $submission->reference }}</h1>

@@ -48,7 +48,11 @@ class MunicipalReportReceiptTest extends TestCase
         $b = Barangay::where('name', 'San Roque')->firstOrFail();
         $staff = User::factory()->create(['role' => 'barangay', 'barangay_id' => $b->id]);
         $member = NewInhabitant::create(['barangay_id' => $b->id, 'household_number' => '1', 'first_name' => 'Child', 'last_name' => 'Example', 'sex' => 'Male', 'reporting_month' => '2021-05-01']);
-        $this->actingAs($staff)->post(route('registry.new-inhabitant-monthly-reports.submit', '2021-05'))->assertSessionHasNoErrors();
+        $this->actingAs($staff)->post(route('registry.new-inhabitant-monthly-reports.submit', '2021-05'), [
+                'prepared_by' => 'Test Encoder', 'attested_by' => 'Test Captain',
+                'prepared_signature_upload' => \Illuminate\Http\UploadedFile::fake()->image('encoder.png'),
+                'attested_signature_upload' => \Illuminate\Http\UploadedFile::fake()->image('captain.png'),
+            ])->assertSessionHasNoErrors();
         $report = BarangayRbiUpdate::findOrFail($member->fresh()->submitted_rbi_update_id);
         $admin = User::factory()->create(['role' => 'municipal_lgu', 'barangay_id' => null]);
         $this->actingAs($admin)->get(route('dashboard.municipal'))->assertOk()->assertViewHas('rbiUpdates', fn ($reports) => $reports->contains('id', $report->id));

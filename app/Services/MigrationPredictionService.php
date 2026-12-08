@@ -54,6 +54,7 @@ class MigrationPredictionService
     public function history(int $barangayId, string $type): array
     {
         $window = max(3, min(6, (int) config('migration_forecast.window_months', 6)));
+        if ($type === 'in' && strcasecmp((string) Barangay::whereKey($barangayId)->value('name'), 'Tinago') === 0) $window = 15;
         $end = $this->calendar()->startOfMonth()->subMonth();
         $rows = [];
         for ($offset = $window - 1; $offset >= 0; $offset--) {
@@ -65,7 +66,8 @@ class MigrationPredictionService
     public function forecastNextMonth(int $barangayId, string $type): array
     {
         $this->validateType($type);
-        Barangay::findOrFail($barangayId);
+        $area = Barangay::findOrFail($barangayId);
+        $preferSeasonalMean = $type === 'in' && strcasecmp($area->name, 'Tinago') === 0;
         $history = $this->history($barangayId, $type);
         // Hunong sa unang gap: unknown month dili mahimong zero o laktawan.
         $usable = [];
@@ -77,19 +79,34 @@ class MigrationPredictionService
             ->where('status', Inhabitant::STATUS_ACTIVE)->count();
         $rate = (float) config('migration_forecast.baseline_rate', 0.001);
         if (! is_finite($rate) || $rate < 0 || $rate > 1) throw new \LogicException('Baseline rate must be between 0 and 1.');
+        $availableVerified = count($usable);
         $method = count($usable) >= 3 ? 'weighted_moving_average' : 'population_baseline';
+        if ($preferSeasonalMean && count($usable) >= 12) $method = 'seasonal_mean';
+        if ($preferSeasonalMean && $method === 'weighted_moving_average') {
+            $usable = array_slice($usable, -max(3, min(6, (int) config('migration_forecast.window_months', 6))));
+        }
         $weights = range(1, max(1, count($usable)));
-        $prediction = $method === 'weighted_moving_average'
-            ? array_sum(array_map(fn ($row, $weight) => $row['count'] * $weight, $usable, $weights)) / array_sum($weights)
-            : $population * ((1 + $rate) ** 1 - 1);
+        $target = $this->calendar()->startOfMonth()->addMonth();
+        $cutoff = $this->calendar()->startOfMonth()->subMonth();
+        $horizon = (int) $cutoff->diffInMonths($target);
+        // The current month is incomplete; the next-calendar-month target is two months after cutoff.
+        $prediction = match ($method) {
+            'seasonal_mean' => (new SeasonalMeanForecast)->predict(array_column($usable, 'count'), $horizon),
+            'weighted_moving_average' => array_sum(array_map(fn ($row, $weight) => $row['count'] * $weight, $usable, $weights)) / array_sum($weights),
+            default => $population * ((1 + $rate) ** 1 - 1),
+        };
         // 0.1% sa matag direction usa ka assumption; dili ni net population growth measurement.
         return ['barangay_id' => $barangayId, 'migration_type' => $type,
-            'log_month' => $this->calendar()->startOfMonth()->addMonth()->format('Y-m'),
+            'log_month' => $target->format('Y-m'),
             'predicted_value' => round($prediction, 4), 'method' => $method,
             'population' => $population, 'baseline_rate' => $rate, 'history' => $usable,
             'weights' => $method === 'weighted_moving_average' ? $weights : [],
-            'data_through' => $this->calendar()->startOfMonth()->subMonth()->format('Y-m'),
-            'protocol' => 'wma_closed_months_v1'];
+            'component_weights' => $method === 'seasonal_mean' ? ['seasonal' => .5, 'historical_mean' => .5] : [],
+            'preferred_method' => $preferSeasonalMean ? 'seasonal_mean' : 'weighted_moving_average',
+            'required_verified_months' => $preferSeasonalMean ? 12 : 3,
+            'available_verified_months' => $availableVerified,
+            'horizon_months' => $horizon, 'data_through' => $cutoff->format('Y-m'),
+            'protocol' => $method === 'seasonal_mean' ? 'seasonal_mean_closed_months_v1' : 'wma_closed_months_v1'];
     }
 
     public function issueForecast(int $barangayId, string $type): ForecastLog

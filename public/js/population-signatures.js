@@ -102,7 +102,7 @@
             guide.hidden = false;
             error.hidden = true;
         });
-        upload.addEventListener('change', () => {
+        upload.addEventListener('change', async () => {
             if (previewUrl) URL.revokeObjectURL(previewUrl);
             previewUrl = undefined;
             preview.removeAttribute('src');
@@ -116,7 +116,17 @@
                 uploadStatus.textContent = 'Choose a PNG or JPG image up to 2 MB.';
                 return;
             }
-            previewUrl = URL.createObjectURL(file);
+            upload.setCustomValidity('');
+            try {
+                const processed = await window.previewSignature(field, file);
+                if (upload.files[0] !== file) return;
+                previewUrl = URL.createObjectURL(processed);
+            } catch (error) {
+                if (upload.files[0] !== file) return;
+                upload.setCustomValidity(error.message);
+                upload.reportValidity();
+                return;
+            }
             preview.src = previewUrl;
             preview.hidden = false;
             error.hidden = true;

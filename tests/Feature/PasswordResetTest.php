@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\VerifyCsrfToken;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -57,6 +59,33 @@ class PasswordResetTest extends TestCase
             ->assertSessionHas('status', self::REQUEST_STATUS);
 
         Notification::assertNothingSent();
+    }
+
+    public function test_reset_email_contains_a_working_one_time_link_on_the_configured_portal(): void
+    {
+        $this->app->instance('env', 'production');
+        $this->withoutMiddleware(VerifyCsrfToken::class);
+        config(['app.url' => 'https://portal.example.test', 'mail.default' => 'array']);
+        $user = User::factory()->create(['email' => 'reset@example.com']);
+
+        $this->from('http://localhost/forgot-password')->post(route('password.email'), ['email' => $user->email])
+            ->assertSessionHas('status', self::REQUEST_STATUS);
+
+        $message = Mail::mailer()->getSymfonyTransport()->messages()->sole();
+        $this->assertSame($user->email, $message->getEnvelope()->getRecipients()[0]->getAddress());
+        preg_match('~https://portal\.example\.test/reset-password/[^\s<"]+~', $message->getOriginalMessage()->getTextBody(), $matches);
+        $this->assertNotEmpty($matches, 'The email must point to the configured portal.');
+        $this->get($matches[0])->assertOk()->assertSee($user->email);
+        $payload = [
+            'token' => basename(parse_url($matches[0], PHP_URL_PATH)),
+            'email' => $user->email,
+            'password' => 'NewPassword123!',
+            'password_confirmation' => 'NewPassword123!',
+        ];
+
+        $this->post(route('password.update'), $payload)->assertRedirect(route('login'));
+        $this->assertTrue(Hash::check('NewPassword123!', $user->fresh()->password));
+        $this->post(route('password.update'), $payload)->assertSessionHasErrors('email');
     }
 
     public function test_mail_failure_keeps_response_private_and_does_not_log_smtp_secrets(): void

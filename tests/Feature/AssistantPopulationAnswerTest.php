@@ -57,4 +57,22 @@ class AssistantPopulationAnswerTest extends TestCase
         $this->postJson(route('assistant.chat'), ['message' => 'Show population summary'])->assertOk()->assertJsonMissingPath('focused_metrics')->assertJsonPath('facts.seniors', 0);
         $this->postJson(route('assistant.chat'), ['message' => 'Pila ka senior sa Canlupao?'])->assertOk()->assertJsonMissingPath('facts');
     }
+
+    public function test_registry_summary_uses_the_official_active_population_and_household_rules(): void
+    {
+        $area = Barangay::where('name', 'Looc')->firstOrFail();
+        $staff = User::factory()->create(['role' => User::ROLE_MUNICIPAL_LGU]);
+        $activeHousehold = Household::create(['barangay_id' => $area->id, 'household_number' => 'ACTIVE-1']);
+        $inactiveHousehold = Household::create(['barangay_id' => $area->id, 'household_number' => 'INACTIVE-1']);
+        Inhabitant::create(['barangay_id' => $area->id, 'household_id' => $activeHousehold->id,
+            'first_name' => 'Test', 'last_name' => 'Active', 'sex' => 'Female', 'status' => Inhabitant::STATUS_ACTIVE]);
+        Inhabitant::create(['barangay_id' => $area->id, 'household_id' => $inactiveHousehold->id,
+            'first_name' => 'Test', 'last_name' => 'Inactive', 'sex' => 'Male', 'status' => Inhabitant::STATUS_INACTIVE]);
+
+        $response = $this->actingAs($staff)->postJson(route('assistant.chat'), ['message' => 'Summarize our registry'])
+            ->assertOk()->assertJsonPath('mode', 'database_summary')
+            ->assertJsonPath('facts.residents', 1)->assertJsonPath('facts.households', 1);
+        $this->assertStringContainsString('Registered residents: 1', $response->json('reply'));
+        $this->assertStringContainsString('Households: 1', $response->json('reply'));
+    }
 }

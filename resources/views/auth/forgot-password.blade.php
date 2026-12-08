@@ -2,7 +2,6 @@
 
 @section('content')
 <section class="panel auth-panel portal-login-form rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="forgot-password-title">
-    <div class="page-kicker text-xs font-semibold uppercase tracking-widest text-blue-700">Account recovery</div>
     <h1 id="forgot-password-title">Forgot your password?</h1>
     <p class="auth-copy">Enter the email registered to your RBIM account. We will send a secure reset link if the account exists.</p>
 

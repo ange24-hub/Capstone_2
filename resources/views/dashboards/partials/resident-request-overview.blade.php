@@ -1,5 +1,5 @@
 <section class="dashboard-card civic-request-overview" aria-labelledby="resident-recent-title">
-    <header class="dashboard-card-header"><div><h2 id="resident-recent-title">Your requests</h2><p>Check document and payment statuses separately.</p></div><a class="button secondary-button" href="{{ route('resident.document-requests.index') }}">View all requests</a></header>
+    <header class="dashboard-card-header"><div><h2 id="resident-recent-title">Your requests</h2></div><a class="button secondary-button" href="{{ route('resident.document-requests.index') }}">View all requests</a></header>
     @forelse($documentRequests->take(3) as $request)
         <article class="civic-request-row">
             <div><strong>{{ $request->typeLabel() }}</strong><small>{{ $request->reference_number }} · {{ $request->created_at->format('M d, Y') }}</small></div>
@@ -23,6 +23,6 @@
             </p>
         </article>
     @empty
-        <x-empty-state title="No requests yet" description="Choose Request a document above to get started. Your requests will appear here." icon="document" />
+        <x-empty-state title="No requests yet" description="Choose Request a document to get started." icon="document" />
     @endforelse
 </section>

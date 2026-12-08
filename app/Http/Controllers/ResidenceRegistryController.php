@@ -14,6 +14,9 @@ class ResidenceRegistryController extends Controller
         abort_unless($barangay && $barangay->usesResidenceRegistry(), 403);
         $scope = $request->query('scope', 'living_here');
         abort_unless(in_array($scope, ['living_here', 'living_elsewhere', 'unconfirmed'], true), 422);
+        if ($scope === Inhabitant::RESIDENCE_ELSEWHERE) {
+            return redirect()->route('barangay.registry.moved-out', $request->only(['search', 'page']));
+        }
         $query = Inhabitant::withoutMigrationDemo()->with('household')->where('barangay_id', $barangay->id)
             ->where('status', Inhabitant::STATUS_ACTIVE)->where('residence_status', $scope);
         if ($search = trim((string) $request->query('search'))) {

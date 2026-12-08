@@ -2,7 +2,6 @@
 
 @section('content')
 <section class="panel auth-panel portal-login-form rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="reset-password-title">
-    <div class="page-kicker text-xs font-semibold uppercase tracking-widest text-blue-700">Account recovery</div>
     <h1 id="reset-password-title">Set a new password</h1>
     <p class="auth-copy">Choose a strong password that you do not use for another account.</p>
 

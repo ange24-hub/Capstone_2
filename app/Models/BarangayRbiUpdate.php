@@ -6,10 +6,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Concerns\HasRbiLogo;
 
 class BarangayRbiUpdate extends Model
 {
     use HasFactory;
+    use HasRbiLogo;
+
+    public const DOCUMENT_TITLE = 'RECORD OF BARANGAY INHABITANTS BY HOUSEHOLD';
 
     public const STATUS_DRAFT = 'draft';
 
@@ -28,6 +32,8 @@ class BarangayRbiUpdate extends Model
     ];
 
     protected $fillable = [
+        'rbi_form_version_id',
+        'logo_path',
         'barangay_user_id',
         'barangay_name',
         'household_head',
@@ -50,6 +56,11 @@ class BarangayRbiUpdate extends Model
         'consolidated_at',
     ];
 
+
+    public function formVersion(): BelongsTo
+    {
+        return $this->belongsTo(RbiFormVersion::class, 'rbi_form_version_id')->withDefault();
+    }
 
     public function preparedRoleLabel(): string
     {

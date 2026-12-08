@@ -14,6 +14,47 @@ class GisMappingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_map_member_list_includes_every_qualifying_name_once_and_enforces_barangay_scope(): void
+    {
+        $area = Barangay::where('name', 'San Isidro')->firstOrFail();
+        $home = Household::create(['barangay_id' => $area->id, 'household_number' => 'Member list']);
+        foreach (['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'] as $first) {
+            $home->inhabitants()->create(['barangay_id' => $area->id, 'first_name' => $first, 'last_name' => 'Example', 'sex' => 'Female']);
+        }
+        $home->inhabitants()->create(['barangay_id' => $area->id, 'first_name' => 'Ana', 'last_name' => 'Example', 'sex' => 'Female',
+            'birth_date' => today()->subYears(65), 'remarks' => 'PWD']);
+        $url = route('spatial.households.members', $home);
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $area->id]))->getJson($url)
+            ->assertOk()->assertExactJson([['name' => 'Ana Example', 'senior' => true, 'pwd' => true]]);
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => Barangay::where('name', 'Looc')->value('id')]))
+            ->getJson($url)->assertForbidden()->assertDontSee('Ana Example');
+    }
+
+    public function test_household_marker_categories_use_recorded_members_and_match_the_legend(): void
+    {
+        $area = Barangay::where('name', 'San Isidro')->firstOrFail();
+        $staff = User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $area->id]);
+        $birthday = today()->subYearsNoOverflow(60)->toDateString();
+        $cases = [
+            'household' => [[null, 'Possible PWD'], [null, 'SC', Inhabitant::STATUS_INACTIVE]],
+            'senior' => [[$birthday, null]],
+            'pwd' => [[null, 'PWD']],
+            'senior_pwd' => [[null, 'SC'], [null, 'Person with disability']],
+        ];
+        foreach ($cases as $category => $members) {
+            $home = Household::create(['barangay_id' => $area->id, 'household_number' => $category, 'latitude' => 10.26, 'longitude' => 125.02]);
+            foreach ($members as $member) {
+                $home->inhabitants()->create(['barangay_id' => $area->id, 'first_name' => 'Map', 'last_name' => 'Resident', 'sex' => 'Female',
+                    'birth_date' => $member[0], 'remarks' => $member[1], 'status' => $member[2] ?? Inhabitant::STATUS_ACTIVE]);
+            }
+        }
+        $response = $this->actingAs($staff)->get(route('spatial.index'))->assertOk()->assertSee('Household with both senior and PWD records');
+        $pins = $response->viewData('markers')->pluck('pin_category', 'household_number');
+        foreach (array_keys($cases) as $category) {
+            $this->assertSame($category, $pins[$category]);
+        }
+    }
+
     public function test_staff_can_save_a_named_household_and_see_its_marker_without_creating_residents(): void
     {
         $area = Barangay::where('name', 'San Isidro')->firstOrFail();
@@ -89,6 +130,66 @@ class GisMappingTest extends TestCase
             $this->assertSame(resource_path('gis/'.GisLayers::FILES[$layer]), $response->baseResponse->getFile()->getPathname());
         }
         $this->getJson(route('spatial.layers', 'unknown'))->assertNotFound();
+    }
+
+    public function test_possible_rbi_matches_require_exact_numbers_inside_the_selected_barangay(): void
+    {
+        $area = Barangay::where('name', 'Anahawan')->firstOrFail();
+        foreach (['60', '034', '3'] as $number) {
+            Household::create(['barangay_id' => $area->id, 'household_number' => $number]);
+        }
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_MUNICIPAL_LGU]));
+        $this->getJson(route('spatial.layers', ['layer' => 'possible-rbi-matches', 'barangay_id' => $area->id]))
+            ->assertOk()->assertJsonCount(1, 'features')
+            ->assertJsonPath('features.0.properties.household_number', '60')
+            ->assertJsonPath('features.0.properties.barangay', 'Anahawan');
+        $this->assertSame(0, Household::whereNotNull('latitude')->count());
+    }
+
+    public function test_confirming_a_named_pin_saves_only_that_households_source_coordinates(): void
+    {
+        $area = Barangay::where('name', 'Anahawan')->firstOrFail();
+        $home = Household::create(['barangay_id' => $area->id, 'household_number' => '60', 'address' => 'Test address']);
+        $home->inhabitants()->create(['barangay_id' => $area->id, 'first_name' => 'Test', 'last_name' => 'Head',
+            'relationship_to_head' => 'Head', 'sex' => 'Female', 'remarks' => 'PWD']);
+        $layer = route('spatial.layers', ['layer' => 'possible-rbi-matches', 'barangay_id' => $area->id]);
+        $url = route('spatial.households.confirm', $home);
+        $otherArea = Barangay::where('name', 'Canlupao')->firstOrFail();
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $otherArea->id]));
+        $point = $this->getJson($layer)->assertOk()->assertJsonPath('features.0.properties.household_name', 'Household head: Test Head')
+            ->assertJsonPath('features.0.properties.pin_category', 'household')
+            ->json('features.0.geometry.coordinates');
+        $payload = ['hsn' => 60, 'latitude' => round($point[1], 7), 'longitude' => round($point[0], 7)];
+        $this->postJson($url, $payload)->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $area->id]));
+        $this->getJson($layer)->assertOk()->assertJsonPath('features.0.properties.pin_category', 'pwd');
+        $this->postJson($url, array_replace($payload, ['latitude' => 0]))->assertUnprocessable();
+        $this->assertNull($home->fresh()->latitude);
+        $this->post($url, $payload)->assertSessionHas('mapped_household_id', $home->id);
+        $this->post($url, $payload)->assertSessionHas('mapped_household_id', $home->id);
+        $home->refresh();
+        $this->assertSame($payload['latitude'], (float) $home->latitude);
+        $this->assertSame($payload['longitude'], (float) $home->longitude);
+        $this->assertSame('Test address', $home->address);
+        $this->assertNull($home->household_name);
+        $this->getJson($layer)->assertOk()->assertJsonCount(0, 'features');
+        $this->get(route('spatial.index'))->assertOk()->assertViewHas('markers', fn ($pins) => $pins->first()['household_name'] === 'Household head: Test Head');
+        $home->update(['latitude' => $payload['latitude'] + .01]);
+        $this->postJson($url, $payload)->assertUnprocessable();
+    }
+
+    public function test_resident_search_distinguishes_households_with_and_without_a_pin_and_limits_secretary_scope(): void
+    {
+        $area = Barangay::where('name', 'San Isidro')->firstOrFail();
+        $other = Barangay::where('name', 'Canlupao')->firstOrFail();
+        $staff = User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $area->id]);
+        foreach ([[$area, 'Mapped', 10.26], [$area, 'Unmapped', null], [$other, 'Foreign', 10.27]] as [$barangay, $middle, $latitude]) {
+            $home = Household::create(['barangay_id' => $barangay->id, 'household_number' => $middle, 'latitude' => $latitude, 'longitude' => 125.02]);
+            $home->inhabitants()->create(['barangay_id' => $barangay->id, 'first_name' => 'Jane', 'middle_name' => $middle, 'last_name' => 'Cruz', 'sex' => 'Female']);
+        }
+        $this->actingAs($staff)->get(route('spatial.index', ['resident' => 'Cruz, Jane']))->assertOk()
+            ->assertSee('Jane Mapped Cruz')->assertSee('data-zoom-household=', false)->assertSee('No saved location')
+            ->assertViewHas('residentResults', fn ($results) => $results->pluck('middle_name')->sort()->values()->all() === ['Mapped', 'Unmapped']);
     }
 
     public function test_secretary_sees_whole_municipality_but_only_own_households_are_editable(): void

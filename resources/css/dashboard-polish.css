@@ -50,7 +50,7 @@
   .municipal-ui .dashboard-workspace .metric-card { --metric-color:#346b9c; --metric-bg:#eef5ff; position:relative; overflow:hidden; min-width:0; min-height:158px !important; padding:20px !important; border:1px solid #dfe8f1 !important; border-radius:16px !important; background:linear-gradient(145deg,#fff 35%,var(--metric-bg)) !important; box-shadow:0 4px 15px #203e5906 !important; animation:none !important; }
   .municipal-ui .dashboard-workspace .metric-success { --metric-color:#237a62; --metric-bg:#edf8f1; }
   .municipal-ui .dashboard-workspace .metric-warning { --metric-color:#996416; --metric-bg:#fff6e4; }
-  .municipal-ui .dashboard-workspace .metric-info { --metric-color:#6553a1; --metric-bg:#f4f0fc; }
+  .municipal-ui .dashboard-workspace .metric-info { --metric-color:#166d75; --metric-bg:#eaf5f3; }
   .municipal-ui .dashboard-workspace .metric-danger { --metric-color:#a73b55; --metric-bg:#fff0f3; }
   .municipal-ui .dashboard-workspace .metric-card::after { content:''; position:absolute; bottom:0; left:20px; right:20px; height:3px; background:var(--metric-color); opacity:.55; border-radius:3px 3px 0 0; }
   .municipal-ui .dashboard-workspace .metric-card .metric-icon { width:38px !important; height:38px !important; flex-basis:38px !important; border-radius:11px !important; background:var(--metric-bg) !important; color:var(--metric-color) !important; }
@@ -77,7 +77,7 @@
   .municipal-ui .dashboard-workspace .overview-shortcut { display:flex; align-items:center; gap:14px; padding:20px; background:#fff; border:1px solid #dce6ee; border-radius:14px; text-decoration:none; box-shadow:0 4px 12px #203e5904; }
   .municipal-ui .dashboard-workspace .overview-shortcut-icon { display:grid; place-items:center; width:44px; height:44px; flex:0 0 44px; border-radius:12px; background:#e9f4ef; color:#287d69; }
   .municipal-ui .dashboard-workspace .overview-shortcut:nth-of-type(2) .overview-shortcut-icon { background:#edf2fc; color:#4d70ad; }
-  .municipal-ui .dashboard-workspace .overview-shortcut:nth-of-type(3) .overview-shortcut-icon { background:#f3effa; color:#795cac; }
+  .municipal-ui .dashboard-workspace .overview-shortcut:nth-of-type(3) .overview-shortcut-icon { background:#eaf5f3; color:#166d75; }
   .municipal-ui .dashboard-workspace .overview-shortcut-copy { flex:1; min-width:0; }
   .municipal-ui .dashboard-workspace .overview-shortcut-copy strong { display:block; color:#24435b; font-size:13px; font-weight:650; }
   .municipal-ui .dashboard-workspace .overview-shortcut-copy small { display:block; color:#627687; font-size:11px; line-height:1.5; margin-top:4px; }

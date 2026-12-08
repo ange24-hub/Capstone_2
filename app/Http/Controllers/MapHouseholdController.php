@@ -6,14 +6,28 @@ use App\Models\Barangay;
 use App\Models\Household;
 use App\Models\User;
 use App\Services\GisLayers;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class MapHouseholdController extends Controller
 {
+    public function members(Request $request, Household $household): JsonResponse
+    {
+        if ($request->user()->hasRole(User::ROLE_BARANGAY)) {
+            abort_unless($request->user()->barangay_id && $request->user()->barangay_id === $household->barangay_id, 403);
+        }
+        $members = [];
+        foreach ($household->seniorAndPwdMembers(today()->subYearsNoOverflow(60)->toDateString()) as [$resident, $senior, $pwd]) {
+            $members[] = ['name' => $resident->fullName(), 'senior' => $senior, 'pwd' => $pwd];
+        }
+        return response()->json($members)->header('Cache-Control', 'private, no-store');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         return $this->save($request);
@@ -30,6 +44,42 @@ class MapHouseholdController extends Controller
         $request->merge(['barangay_id' => $household->barangay_id]);
 
         return $this->save($request, $household);
+    }
+
+    public function confirmLocation(Request $request, Household $household, GisLayers $layers): RedirectResponse
+    {
+        $review = $request->validate([
+            'hsn' => ['required', 'integer', 'min:1'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+        DB::transaction(function () use ($request, $household, $layers, $review) {
+            $current = Household::lockForUpdate()->findOrFail($household->id);
+            if ($request->user()->hasRole(User::ROLE_BARANGAY)) {
+                abort_unless($request->user()->barangay_id === $current->barangay_id, 403);
+            }
+            $match = $layers->possibleRbiMatches($current->barangay, $current)['features'][0] ?? null;
+            if (! $match || $match['properties']['household_id'] !== $current->id
+                || (string) $review['hsn'] !== $current->household_number) {
+                throw ValidationException::withMessages(['match' => 'This RBI match has changed. Reopen the pin to review it.']);
+            }
+            [$longitude, $latitude] = array_map(fn ($value) => round($value, 7), $match['geometry']['coordinates']);
+            if ($latitude !== round((float) $review['latitude'], 7) || $longitude !== round((float) $review['longitude'], 7)) {
+                throw ValidationException::withMessages(['match' => 'The source coordinates have changed. Reopen the pin to review them.']);
+            }
+            if ($current->latitude !== null && $current->longitude !== null
+                && abs((float) $current->latitude) <= 90 && abs((float) $current->longitude) <= 180) {
+                if ((float) $current->latitude === $latitude && (float) $current->longitude === $longitude) {
+                    return;
+                }
+                throw ValidationException::withMessages(['match' => 'This household already has a saved location. Open its household pin to review it.']);
+            }
+            $current->update(['latitude' => $latitude, 'longitude' => $longitude]);
+        });
+
+        return redirect()->route('spatial.index', ['barangay_id' => $household->barangay_id])
+            ->with('success', 'Location confirmed for RBI household '.$household->household_number.'.')
+            ->with('mapped_household_id', $household->id);
     }
 
     private function save(Request $request, ?Household $household = null): RedirectResponse

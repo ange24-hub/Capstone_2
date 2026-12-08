@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentPaymentController extends Controller
 {
@@ -172,7 +171,7 @@ class DocumentPaymentController extends Controller
         });
     }
 
-    public function proof(Request $request, DocumentRequest $documentRequest): StreamedResponse
+    public function proof(Request $request, DocumentRequest $documentRequest)
     {
         $user = $request->user();
         $isResidentOwner = $user->hasRole(User::ROLE_RESIDENT) && $user->id === $documentRequest->resident_id;
@@ -182,9 +181,19 @@ class DocumentPaymentController extends Controller
         abort_unless($documentRequest->payment_proof_path, 404);
         abort_unless(Storage::disk('local')->exists($documentRequest->payment_proof_path), 404);
 
-        return Storage::disk('local')->download(
-            $documentRequest->payment_proof_path,
-            'gcash-proof-'.$documentRequest->reference_number.'.'.pathinfo($documentRequest->payment_proof_path, PATHINFO_EXTENSION)
-        );
+        $filename = 'gcash-proof-'.$documentRequest->reference_number.'.'.pathinfo($documentRequest->payment_proof_path, PATHINFO_EXTENSION);
+
+        if ($request->boolean('download')) {
+            return Storage::disk('local')->download($documentRequest->payment_proof_path, $filename);
+        }
+
+        return response()->file(Storage::disk('local')->path($documentRequest->payment_proof_path), [
+            'Content-Type' => Storage::disk('local')->mimeType($documentRequest->payment_proof_path) ?: 'image/jpeg',
+            'X-Content-Type-Options' => 'nosniff',
+        ])
+            ->setContentDisposition(
+                \Symfony\Component\HttpFoundation\ResponseHeaderBag::DISPOSITION_INLINE,
+                $filename
+            );
     }
 }

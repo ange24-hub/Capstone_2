@@ -27,7 +27,7 @@ class AssistantWorkflowTest extends TestCase
         $ceb = require resource_path('lang/ceb/assistant_faq.php');
         foreach ([
             'unsaon pag add ug residents' => 20, 'Palihog unsaon pag add ug residents?' => 20,
-            'How do I add residents?' => 20, 'How can I add a resident, please?' => 20,
+            'How do I add residents?' => 139, 'How can I add a resident, please?' => 20,
             'unsaon pag update sa resident' => 22, 'How do I edit resident details?' => 22,
             'Unsaon pag upload sa resibo?' => 15, 'Unsaon pag record sa nibalhin nga resident?' => 44,
             'Unsaon pag search sa resident sa Moved Out?' => 56, 'Unsaon pag save sa household location offline?' => 59,

@@ -14,6 +14,7 @@ class ResidentConcern extends Model
     {
         return ['sanitation' => 'Waste & sanitation', 'roads' => 'Roads & drainage',
             'water' => 'Water supply', 'lighting' => 'Street lighting',
+            'health' => 'Barangay health center services', 'noise' => 'Noise disturbances',
             'services' => 'Barangay services', 'community' => 'Community concerns', 'other' => 'Other / needs review'];
     }
 

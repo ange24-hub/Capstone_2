@@ -97,6 +97,9 @@ PROMPT;
     /** The model selects a read operation; it never supplies SQL, URLs, counts or reply text. */
     public function interpret(User $user, string $question): ?array
     {
+        $dataAnswer = app(AssistantDataQuestions::class)->respond($user, $question);
+        if ($dataAnswer !== null) return ['answer' => $dataAnswer];
+
         $boundary = app(AssistantScopeGuard::class)->respond($user, $question);
         if ($boundary !== null) return ['answer' => $boundary];
 

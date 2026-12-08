@@ -38,7 +38,7 @@
     .rbi-report-metric strong { display: block; font-size: 23px; line-height: 1.15; color: #203b52; font-variant-numeric: tabular-nums; }
     .rbi-metric-status { --metric-color: #ac7928; --metric-tint: #fff3da; }
     .rbi-metric-residents { --metric-color: #2d7858; --metric-tint: #e5f3ea; }
-    .rbi-metric-deceased { --metric-color: #755e91; --metric-tint: #f0eaf7; }
+    .rbi-metric-deceased { --metric-color: #166d75; --metric-tint: #eaf5f3; }
     .rbi-metric-submitted { --metric-color: #5f788c; --metric-tint: #edf2f6; }
     .rbi-report-metric .rbi-report-status { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 5px; background: #fff2d7; color: #855917; font-size: 13px; font-weight: 600; }
     .rbi-report-metric .rbi-report-status-submitted { background: #e4f2e9; color: #226344; }

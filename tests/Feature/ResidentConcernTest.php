@@ -33,15 +33,17 @@ class ResidentConcernTest extends TestCase
     {
         Storage::fake('local'); Http::fake();
         [$resident, $staff, $other] = $this->actors();
-        $this->actingAs($resident)->get(route('concerns.create'))->assertOk();
-        $this->post(route('concerns.store'), ['title' => 'Blocked drainage', 'description' => 'The drainage near the barangay hall is blocked.',
-            'category' => 'roads', 'location' => 'Near the hall', 'barangay_id' => $other->barangay_id,
+        $this->actingAs($resident)->get(route('concerns.create'))->assertOk()
+            ->assertSeeTextInOrder(['Unsa nga klase sa concern ang imong i-report?', 'Barangay health center services', 'Noise disturbances', 'Concern title']);
+        $this->post(route('concerns.store'), ['title' => 'Evening noise', 'description' => 'Loud music continues late at night near the hall.',
+            'category' => 'noise', 'location' => 'Near the hall', 'barangay_id' => $other->barangay_id,
             'resident_id' => $other->id, 'status' => 'resolved', 'ai_category' => 'water',
             'attachment' => UploadedFile::fake()->create('proof.pdf', 40, 'application/pdf')])->assertRedirect();
         $concern = ResidentConcern::firstOrFail();
         $this->assertSame((int) $resident->barangay_id, (int) $concern->barangay_id);
         $this->assertSame((int) $resident->id, (int) $concern->resident_id);
         $this->assertSame('submitted', $concern->status);
+        $this->assertSame('noise', $concern->category);
         $this->assertNull($concern->ai_category);
         $this->assertSame(1, $concern->updates()->count());
         Storage::disk('local')->assertExists($concern->attachment_path);

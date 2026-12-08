@@ -19,6 +19,7 @@ class SignatureImageTest extends TestCase
         $this->assertSame($copy, $original);
         $this->assertSame(360, imagesx($frame));
         $this->assertSame(72, imagesy($frame));
+        $this->assertSame(127, imagecolorat($frame, 0, 0) >> 24);
         $left = 360; $top = 72; $right = 0; $bottom = 0;
         for ($y = 0; $y < 72; $y++) for ($x = 0; $x < 360; $x++) {
             if ((imagecolorat($frame, $x, $y) & 255) < 220) {

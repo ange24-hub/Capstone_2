@@ -1,0 +1,90 @@
+@layer tailwind-workspace {
+    @media screen {
+        .tailwind-workspace .app-main {
+            @apply min-w-0! bg-slate-100!;
+        }
+
+        .tailwind-workspace .app-header {
+            @apply gap-2.5! border-b! border-slate-200! bg-white! px-3! py-2.5! sm:px-5! lg:px-6!;
+        }
+
+        .tailwind-workspace :is(.app-header-primary, .app-header-meta) {
+            @apply min-w-0! items-center! gap-2! sm:gap-3!;
+        }
+
+        .tailwind-workspace .portal-header-identity {
+            @apply min-w-0!;
+        }
+
+        .tailwind-workspace .portal-header-identity strong {
+            @apply truncate!;
+        }
+
+        .tailwind-workspace #main-content.app-content {
+            @apply mx-0! w-full! min-w-0! max-w-none! px-3! pt-4! pb-8! sm:px-5! sm:pt-5! lg:px-6! xl:px-8!;
+        }
+
+        .tailwind-workspace .workspace-location {
+            @apply mb-4! min-w-0! text-xs! text-slate-600!;
+        }
+
+        .tailwind-workspace #app-sidebar .side-nav > a {
+            @apply min-h-10! rounded-lg! transition-colors! duration-150! motion-reduce:transition-none!;
+        }
+
+        .tailwind-workspace #app-sidebar .side-nav > a.active {
+            @apply bg-[#205c63]! text-white!;
+            background-image: none !important;
+            box-shadow: inset 3px 0 #d2ac65 !important;
+        }
+
+        .tailwind-workspace .public-header-inner {
+            @apply gap-x-6! gap-y-2!;
+        }
+
+        .tailwind-workspace .public-nav {
+            @apply gap-1.5!;
+        }
+
+        .tailwind-workspace .app-content :is(.dashboard-page-header, .page-head, .government-page-heading, .profile-page-heading, .municipal-directory-header, .dashboard-hero, .municipal-hero) {
+            @apply min-w-0! gap-3.5! rounded-xl! border! border-slate-200! border-l-4! border-l-teal-700! bg-white! bg-none! p-4! shadow-none! sm:p-5!;
+        }
+
+        .tailwind-workspace .app-content :is(.dashboard-page, .barangay-dashboard, .registry-workspace) {
+            @apply gap-4! sm:gap-5!;
+        }
+
+        .tailwind-workspace .app-content .dashboard-metrics {
+            @apply gap-2.5! sm:gap-3.5!;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)) !important;
+        }
+
+        .tailwind-workspace .app-content :is(.dashboard-card, .workflow-card, .government-content-card, .government-side-card, .metric-card, .profile-section, .profile-account-card, .decision-card) {
+            @apply min-w-0! rounded-xl! border-slate-200! shadow-none!;
+        }
+
+        .tailwind-workspace .app-content .metric-card {
+            @apply h-full!;
+        }
+
+        .tailwind-workspace .app-content :is(.dashboard-card-header, .workflow-head, .profile-section-heading) {
+            @apply min-w-0! flex-wrap! gap-x-4! gap-y-2!;
+        }
+
+        .tailwind-workspace :is(.app-content, .public-content) :is(.clean-form, .field-group) {
+            @apply min-w-0!;
+        }
+
+        .tailwind-workspace :is(.app-content, .public-content) .clean-form {
+            @apply gap-4!;
+        }
+
+        .tailwind-workspace .app-content .form-actions:not(:where(.rbi-document-preview *, .rbi-word-page *, .population-monitoring-paper *)) {
+            @apply min-w-0! flex-wrap! gap-2.5! sm:gap-3!;
+        }
+
+        .tailwind-workspace .app-content :is(.table-wrap, .clean-table-wrap):not(:where(.rbi-source-table, .rbi-document-preview *, .rbi-word-page *, .population-monitoring-paper *)) {
+            @apply min-w-0! max-w-full! overflow-x-auto! overscroll-x-contain!;
+        }
+    }
+}

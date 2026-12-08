@@ -18,7 +18,7 @@
 .municipal-hero-context div > span { display:block; font-size:12px; line-height:1.5; color:#4c6a70; }
 .municipal-hero-context small { grid-column:1/-1; padding-top:10px; border-top:1px solid #b5c9bd; font-size:10px; letter-spacing:.05em; }
 .municipal-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
-.municipal-shortcuts > a { --shortcut-accent:#766692; --shortcut-tint:#eae5f0; --shortcut-icon:#ddd3e8; display:flex; align-items:center; gap:12px; min-width:0; padding:16px; border:1px solid #bdcec5; border-left:3px solid var(--shortcut-accent); border-radius:12px; background:var(--shortcut-tint); text-decoration:none; transition:background-color .15s,border-color .15s; }
+.municipal-shortcuts > a { --shortcut-accent:#166d75; --shortcut-tint:#daece9; --shortcut-icon:#c2dcd8; display:flex; align-items:center; gap:12px; min-width:0; padding:16px; border:1px solid #bdcec5; border-left:3px solid var(--shortcut-accent); border-radius:12px; background:var(--shortcut-tint); text-decoration:none; transition:background-color .15s,border-color .15s; }
 .municipal-shortcuts > a:nth-child(2) { --shortcut-accent:#4f799d; --shortcut-tint:#e3ebf2; --shortcut-icon:#d0e0ee; }
 .municipal-shortcuts > a:nth-child(3) { --shortcut-accent:#4e8274; --shortcut-tint:#e0ece5; --shortcut-icon:#cce2d7; }
 .municipal-shortcuts > a:hover { background:var(--shortcut-icon); border-color:var(--shortcut-accent); }
@@ -51,13 +51,13 @@
     .role-municipal-lgu .municipal-dashboard .metric-card.metric-danger { border-bottom-color:#aa7b86 !important; }
     .role-municipal-lgu .municipal-dashboard .metric-card.metric-success { border-bottom-color:#719d89 !important; }
     .role-municipal-lgu .municipal-dashboard .metric-card.metric-primary { background:#e5edf4 !important; border-bottom-color:#678cb0 !important; }
-    .role-municipal-lgu .municipal-dashboard .metric-card.metric-info { background:#e8e5f1 !important; border-bottom-color:#8a78ac !important; }
+    .role-municipal-lgu .municipal-dashboard .metric-card.metric-info { background:#daece9 !important; border-bottom-color:#166d75 !important; }
     .role-municipal-lgu .municipal-dashboard .metric-card.metric-success { background:#e2ece4 !important; }
     .role-municipal-lgu .municipal-dashboard .metric-card.metric-warning { background:#f0e9d8 !important; }
     .role-municipal-lgu .municipal-dashboard .metric-card.metric-danger { background:#efe2e3 !important; }
     .role-municipal-lgu .municipal-dashboard .metric-primary .metric-icon { background:#cddfee !important; color:#3d6589 !important; }
-    .role-municipal-lgu .municipal-dashboard .metric-info .metric-icon { background:#dad2e9 !important; color:#6a518c !important; }
-    .role-municipal-lgu .municipal-dashboard #secretary-approvals { border-top:3px solid #9b8bb3 !important; }
+    .role-municipal-lgu .municipal-dashboard .metric-info .metric-icon { background:#c2dcd8 !important; color:#166d75 !important; }
+    .role-municipal-lgu .municipal-dashboard #secretary-approvals { border-top:3px solid #669b9d !important; }
     .role-municipal-lgu .municipal-dashboard #incoming-rbi-reports { border-top:3px solid #709f92 !important; }
     .role-municipal-lgu .municipal-dashboard #decision-support { border-top:3px solid #b5a071 !important; }
     .role-municipal-lgu .municipal-dashboard .metric-card strong { font-size:30px !important; font-weight:600 !important; line-height:1.2 !important; margin:7px 0 !important; font-variant-numeric:tabular-nums; }

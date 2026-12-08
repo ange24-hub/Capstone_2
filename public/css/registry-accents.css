@@ -69,3 +69,149 @@
         }
     }
 }
+
+@layer interface-type {
+    @media screen {
+        #main-content .resident-registry {
+            padding: 0 !important;
+            border: 0 !important;
+            background: transparent !important;
+            gap: 16px !important;
+        }
+
+        #main-content .resident-registry > .page-head {
+            background: var(--office-heading) !important;
+            border-color: #bfdad0 !important;
+            border-left: 4px solid var(--office-accent) !important;
+        }
+
+        #main-content .resident-registry .workspace-heading-emblem {
+            display: grid !important;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            flex: 0 0 44px;
+            border-radius: 9px;
+            background: white !important;
+            color: var(--office-accent) !important;
+        }
+
+        .resident-registry-controls {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 10px;
+            align-items: start;
+        }
+
+        .registry-view-links {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding-bottom: 8px !important;
+            border-bottom: 1px solid var(--office-line) !important;
+        }
+
+        .registry-view-links > :is(a, span) {
+            display: inline-flex;
+            align-items: center;
+            min-height: 42px;
+            padding: 6px 12px !important;
+            border-radius: 7px;
+            font-weight: 500;
+            text-decoration: none;
+        }
+
+        .registry-view-links > [aria-current="page"] {
+            background: var(--office-selected) !important;
+            box-shadow: inset 0 -2px var(--office-accent);
+        }
+
+        .registry-view-links > a:hover { background: var(--office-selected) !important; text-decoration: underline; }
+
+        #main-content .resident-registry .registry-print-options {
+            margin: 0 !important;
+            padding: 0 12px !important;
+            border: 1px solid var(--office-line) !important;
+            border-radius: 8px !important;
+            background: #fff !important;
+        }
+
+        .resident-registry .registry-print-options summary {
+            min-height: 42px;
+            align-content: center;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .resident-registry .registry-print-options .toolbar { padding: 0 0 10px !important; margin: 0 !important; }
+        .resident-registry .registry-submit-snapshot .button { min-height: 44px; margin: 0 !important; }
+
+        #main-content .resident-registry .registry-records-card {
+            min-width: 0;
+            border: 1px solid var(--office-line) !important;
+            border-radius: 12px !important;
+            background: #fff !important;
+        }
+
+        .resident-registry .registry-records-heading { align-items: center !important; row-gap: 12px !important; }
+        .resident-registry .registry-records-filter { display: flex !important; flex-wrap: wrap; align-items: center !important; margin: 0 !important; gap: 8px !important; }
+        .resident-registry .registry-records-filter input[type="search"] {
+            min-height: 44px;
+            width: clamp(13rem, 24vw, 20rem) !important;
+            margin: 0 !important;
+        }
+        .resident-registry .registry-records-filter .button { min-height: 44px; margin: 0 !important; }
+        .registry-clear-search { min-height: 36px; align-content: center; text-decoration: underline; text-underline-offset: 3px; }
+
+        .registry-totals {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin: 14px 0 !important;
+        }
+
+        .registry-totals > div {
+            padding: 12px 14px !important;
+            border: 1px solid #bdd9d1 !important;
+            border-radius: 8px;
+            background: var(--office-selected);
+        }
+
+        .registry-totals > div + div { border-color: #c3d9ea !important; background: var(--office-sky); }
+        .registry-totals dt { font-weight: 500; }
+        .registry-totals dd { margin: 0 !important; font-size: 25px; line-height: 1.25; font-weight: 650; font-variant-numeric: tabular-nums; }
+        .resident-registry .registry-empty { margin: 0 !important; padding: 18px !important; background: #f4f7f8; border-radius: 8px; }
+        .registry-scroll-help { margin: 0 0 6px !important; font-size: 12px; }
+
+        #main-content .resident-registry .registry-document-table {
+            isolation: isolate;
+            border-color: var(--office-line) !important;
+            border-radius: 8px !important;
+        }
+
+        #main-content .resident-registry .registry-document-table :is(th, td) {
+            padding: 8px !important;
+            border-color: #d5e2e0 !important;
+            font-family: var(--interface-font) !important;
+        }
+
+        #main-content .resident-registry .registry-document-table thead th { background: #e3efef !important; }
+        #main-content .resident-registry .registry-document-table .rbi-meta-row th { background: #f7fafb !important; }
+        #main-content .resident-registry .registry-document-table tbody tr:nth-child(even) td { background: #f5f9fa !important; }
+        #main-content .resident-registry .registry-document-table tbody tr.residence-elsewhere td { background: #fff6e7 !important; }
+        #main-content .resident-registry .registry-document-table :is(.rbi-group-row > th:first-child, tbody tr > td:first-child) {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            background: #eaf3ef !important;
+            box-shadow: 1px 0 #bed3cd;
+        }
+
+        @media (max-width: 680px) {
+            .resident-registry-controls { grid-template-columns: minmax(0, 1fr); }
+            .resident-registry .registry-records-filter { width: 100% !important; }
+            .resident-registry .registry-records-filter input[type="search"] { flex: 1 1 10rem; width: auto !important; min-width: 0 !important; }
+        }
+    }
+}

@@ -19,9 +19,14 @@
                 </div>
             </div>
             <div class="rbi-report-downloads" aria-label="Report actions">
+                @if ($rbiUpdate->formVersion->workbook_template_id)
+                    <a class="rbi-report-button rbi-report-word" href="{{ route('rbi-updates.export-excel', $rbiUpdate) }}"><x-app-icon name="form" />Download filled template</a>
+                    <a class="rbi-report-button rbi-report-pdf" href="{{ route('rbi-updates.export-pdf', $rbiUpdate) }}"><x-app-icon name="document" />Built-in PDF</a>
+                @else
                 <a class="rbi-report-button" href="{{ route('rbi-updates.export-pdf', ['rbiUpdate' => $rbiUpdate, 'inline' => 1]) }}" target="_blank" rel="noopener"><x-app-icon name="document" />Print Report</a>
                 <a class="rbi-report-button rbi-report-pdf" href="{{ route('rbi-updates.export-pdf', $rbiUpdate) }}"><x-app-icon name="document" />Download Consolidated PDF</a>
                 <a class="rbi-report-button rbi-report-word" href="{{ route('rbi-updates.export-excel', $rbiUpdate) }}"><x-app-icon name="form" />Download Excel</a>
+                @endif
                 @if ($rbiUpdate->source_file_path)<a class="rbi-report-button" href="{{ route('rbi-updates.download', $rbiUpdate) }}">Original Upload</a>@endif
             </div>
         </header>
@@ -56,8 +61,13 @@
             </tbody></table></div>
         </section>
         <section class="rbi-preview-panel" aria-labelledby="rbi-preview-title">
-            <div class="rbi-preview-heading"><h2 id="rbi-preview-title"><x-app-icon name="form" />Excel preview</h2><span>.xlsx</span></div>
-            @include('rbi-updates._spreadsheet-preview')
+            @if($template = $rbiUpdate->formVersion->workbookTemplate)
+                <div class="rbi-preview-heading"><h2 id="rbi-preview-title"><x-app-icon name="form" />{{ $template->name }}</h2></div>
+                <p>Open the filled Excel form to review or print the saved template. Multiple household pages download together in a ZIP file. The PDF uses the built-in layout.</p>
+            @else
+                <div class="rbi-preview-heading"><h2 id="rbi-preview-title"><x-app-icon name="form" />Excel preview</h2><span>.xlsx</span></div>
+                @include('rbi-updates._spreadsheet-preview')
+            @endif
             <div class="rbi-report-print-document">
                 @include('rbi-updates._document-preview')
             </div>

@@ -8,7 +8,11 @@ class AssistantKnowledgeBase
 {
     public static function entries(): array
     {
-        return require resource_path('assistant/faq.php');
+        $entries = require resource_path('assistant/faq.php');
+        foreach (self::variants() as $id => [$sourceId, $englishQuestion]) {
+            $entries[$id] = [$englishQuestion, $entries[$sourceId][1]];
+        }
+        return $entries;
     }
 
     public static function questions(User $user): array
@@ -26,18 +30,21 @@ class AssistantKnowledgeBase
         $entries = self::entries();
         $roleLabel = match ($user->role) {
             User::ROLE_BARANGAY => 'Barangay workflows',
-            User::ROLE_MUNICIPAL_LGU => 'Municipal workflows',
+            User::ROLE_MUNICIPAL_LGU => 'DILG staff workflows',
             default => 'Resident services',
         };
         $groups = ['About RBIM & accounts' => range(1, 7), $roleLabel => $specific,
             'GIS & migration' => [...range(40, 43), ...range(45, 47), 66], 'Privacy & limitations' => range(48, 55),
-            'System help & troubleshooting' => range(56, 65)];
+            'System help & troubleshooting' => range(56, 65), 'RBI arrival reports' => range(67, 71),
+            'Population reports & forecast demos' => range(72, 76), 'Historical population archive' => range(77, 83),
+            'GCash setup & payment options' => range(84, 88), 'Concern summary & workflow' => range(89, 119),
+            'Additional system question forms' => range(120, 250)];
         $result = [];
         foreach ($groups as $label => $ids) {
             $result[] = ['label' => AssistantLanguage::text($label), 'questions' => array_map(function ($id) use ($entries) {
                 if (app()->getLocale() === 'ceb') {
                     foreach ((self::aliases()[$id] ?? []) as $alias) {
-                        if (preg_match('/^(?:unsa|unsay|unsaon|asa|kinsa|pwede|ngano|gi |pareho|dili|wala|na )/iu', $alias)) return $alias;
+                        if (preg_match('/^(?:unsa|unsay|unsaon|asa|kinsa|pwede|ngano|giunsa|gi |pareho|dili|wala|na |kinahanglan|makabalo|pasabot|apil)/iu', $alias)) return $alias;
                     }
                 }
                 return $entries[$id][0];
@@ -89,7 +96,19 @@ class AssistantKnowledgeBase
     private static function aliases(): array
     {
         static $aliases;
-        return $aliases ??= require resource_path('assistant/question-aliases.php');
+        if ($aliases === null) {
+            $aliases = require resource_path('assistant/question-aliases.php');
+            foreach (self::variants() as $id => [, $english, $cebuano]) {
+                $aliases[$id] = [$english, $cebuano];
+            }
+        }
+        return $aliases;
+    }
+
+    private static function variants(): array
+    {
+        static $variants;
+        return $variants ??= require resource_path('assistant/faq-variants.php');
     }
 
     public function isWorkflowQuestion(string $question): bool
@@ -131,7 +150,9 @@ class AssistantKnowledgeBase
             return null;
         }
         $entry = self::entries()[$id];
-        $translations = require resource_path('lang/ceb/assistant_faq.php');
+        $translations = (static function (): array {
+            return require resource_path('lang/ceb/assistant_faq.php');
+        })();
         $reply = app()->getLocale() === 'ceb' ? ($translations[$id] ?? $entry[1]) : $entry[1];
 
         return ['reply' => $reply, 'mode' => 'system_guidance', 'faq_id' => $id,
@@ -178,6 +199,7 @@ class AssistantKnowledgeBase
 
     private function actions(User $user, int $id): array
     {
+        $id = self::variants()[$id][0] ?? $id;
         if (! $user->isApproved()) return [];
         if ($user->hasRole(User::ROLE_BARANGAY) && $user->barangay_id) {
             $route = match ($id) {
@@ -186,19 +208,29 @@ class AssistantKnowledgeBase
                 26, 27 => 'reports.population', 28 => 'barangay.resident-approvals.index',
                 29, 30 => 'barangay.document-requests.index', 31 => 'concerns.index', 44 => 'barangay.registry.moved-out',
                 40, 41, 42, 62, 66 => 'spatial.index', 43, 45, 47 => 'migration.dashboard', 46 => 'prediction.dashboard',
-                56, 57 => 'barangay.registry.moved-out', 59, 60 => 'offline.household', 61 => 'barangay.rbi-updates.history',
-                63 => 'reports.population', default => null,
+                56, 57 => 'barangay.registry.moved-out', 59, 60 => 'offline.household', 61, 67, 68 => 'barangay.rbi-updates.history',
+                69, 70, 71 => 'rbi.arrivals.index',
+                63, 72, 74 => 'reports.population', 73 => 'reports.population.submissions.index',
+                75, 76 => 'prediction.dashboard', 77, 78, 79, 80, 81, 82 => 'reports.population.submissions.index',
+                86 => 'barangay.document-requests.index', 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104,
+                107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119 => 'concerns.index',
+                default => null,
             };
         } elseif ($user->hasRole(User::ROLE_MUNICIPAL_LGU)) {
             $route = match ($id) {
-                26, 27, 33, 34, 38, 39 => 'reports.population', 32, 35 => 'dashboard.municipal',
+                26, 27, 33, 34, 38, 39, 63 => 'reports.population.submissions.index', 32, 35 => 'dashboard.municipal',
                 46 => 'prediction.dashboard', 36, 43, 45, 47 => 'migration.dashboard', 37 => 'municipal.approvals.index',
-                40, 41, 42, 62, 66 => 'spatial.index', 63 => 'reports.population', default => null,
+                40, 41, 42, 62, 66 => 'spatial.index',
+                72, 74 => 'reports.population.submissions.index', 73 => 'reports.population.submissions.index',
+                75, 76 => 'prediction.dashboard', 84, 86 => 'municipal.barangays.index',
+                89, 90, 91, 92, 93, 105, 106, 117 => 'concerns.summary', default => null,
             };
         } elseif ($user->hasRole(User::ROLE_RESIDENT) && $user->barangay_id) {
             $route = match ($id) {
                 10, 11 => 'resident.document-requests.create', 12, 13, 14, 15, 16, 55 => 'resident.document-requests.index',
-                18 => 'concerns.create', 19 => 'concerns.index', default => null,
+                18 => 'concerns.create', 19, 94, 95, 96, 98, 99, 104, 107, 110, 113, 114, 115, 116, 119 => 'concerns.index',
+                100, 101, 102, 103, 111 => 'concerns.create',
+                85, 87, 88 => 'resident.document-requests.index', default => null,
             };
         } else { $route = null; }
         return $route ? [['label' => AssistantLanguage::text('Open relevant page'), 'url' => route($route, $id === 46 && $route === 'migration.dashboard' ? ['section' => 'forecast'] : [])]] : [];

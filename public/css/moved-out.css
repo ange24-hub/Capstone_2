@@ -1,3 +1,11 @@
+@layer print-overrides {
+    @media screen {
+        .moved-out-workspace .moved-out-context { margin: 0 !important; padding: 0 2px !important; color: #4b6273 !important; font-size: 14px !important; line-height: 1.7 !important; }
+        .moved-out-workspace .moved-out-exports { padding: 11px 14px !important; border: 1px solid #dce6ed !important; border-radius: 9px !important; background: #fff !important; }
+        .moved-out-workspace .moved-out-exports summary { color: #365467 !important; font-size: 14px !important; font-weight: 600 !important; cursor: pointer !important; }
+        .moved-out-workspace .moved-out-exports[open] .toolbar { margin-top: 12px !important; }
+    }
+}
 @layer professional-workspace {
     @media screen {
         .professional-content #main-content .moved-out-workspace {

@@ -16,18 +16,12 @@
 
     <section class="barangay-dashboard workspace-page workspace-page-{{ $workspacePage ?? 'overview' }}" aria-labelledby="barangay-dashboard-title">
         <header class="dashboard-page-header dashboard-page-header-with-actions flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-transparent bg-none pb-6 shadow-none">
-            <span class="barangay-hero-weave" aria-hidden="true"></span>
             <x-workspace-heading icon="building">
-                <span class="dashboard-eyebrow text-xs font-semibold uppercase tracking-widest text-blue-700">{{ ($workspacePage ?? 'overview') === 'approvals' ? 'Resident Verification' : (($workspacePage ?? 'overview') === 'documents' ? 'Barangay E-Services' : 'Barangay Administration') }}</span>
                 <h1 id="barangay-dashboard-title">{{ ($workspacePage ?? 'overview') === 'approvals' ? 'Resident approvals' : (($workspacePage ?? 'overview') === 'documents' ? 'Document requests' : 'Barangay '.($barangay?->name ?? 'Dashboard')) }}</h1>
-                <p>{{ ($workspacePage ?? 'overview') === 'approvals' ? 'Review and verify resident accounts assigned to your barangay.' : (($workspacePage ?? 'overview') === 'documents' ? 'Review requests, confirm payments, and update their status.' : 'Manage RBI reports and resident services.') }}</p>
+                @if($barangay && in_array($workspacePage ?? 'overview', ['approvals', 'documents'], true))
+                    <p>Barangay {{ $barangay->name }}</p>
+                @endif
             </x-workspace-heading>
-            @if ($barangay && ($workspacePage ?? 'overview') === 'overview')
-                <div class="dashboard-header-actions">
-                    <a class="button" href="{{ route('barangay.rbi-updates.index') }}"><x-app-icon name="form" /> RBI Forms</a>
-                    <a class="button secondary-button" href="{{ route('barangay.registry.active') }}"><x-app-icon name="users" /> Resident registry</a>
-                </div>
-            @endif
         </header>
 
         @if (session('status'))<div class="success rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900" role="status">{{ session('status') }}</div>@endif
@@ -39,33 +33,17 @@
             <div class="errors rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900" role="alert">This account is not assigned to a barangay. Ask the municipal administrator to complete the account assignment.</div>
         @else
             @if (($workspacePage ?? 'overview') === 'overview')
-            <div class="admin-section-heading">
-                <div><span>Today</span><h2>Needs attention</h2></div>
-                <p>Start with the queues that need a review.</p>
-            </div>
-            <section class="civic-task-metrics" aria-label="Tasks requiring action">
-                <x-summary-card label="Pending resident approvals" :value="number_format($residentApprovalRequests->count())" detail="Review registrations against RBI records" icon="shield" :tone="$residentApprovalRequests->isEmpty() ? 'neutral' : 'warning'" />
-                <x-summary-card label="Pending document requests" :value="number_format($pendingDocuments)" detail="Review requests and verify submitted payments" icon="document" :tone="$pendingDocuments ? 'warning' : 'neutral'" />
-            </section>
             <div class="barangay-overview-layout">
-                <div class="admin-section-heading">
-                    <div><span>Manage</span><h2>Reports and services</h2></div>
-                </div>
-                <div class="overview-work-row">
                 @include('dashboards.partials.barangay-workspace')
-                <section class="overview-tools" aria-labelledby="barangay-tools-title">
-                    <h2 id="barangay-tools-title">Quick access</h2>
-                    <nav class="brgy-quick-links" aria-label="Other barangay tools">
-                        @foreach ([['concerns.index', 'activity', 'Resident concerns'], ['offline.household', 'location', 'Household survey'], ['spatial.index', 'map', 'Household map']] as [$routeName, $icon, $title])
-                            <a href="{{ route($routeName) }}"><span class="brgy-tool-icon"><x-app-icon :name="$icon" /></span><strong>{{ $title }}</strong><span class="brgy-link-arrow" aria-hidden="true">&rarr;</span></a>
-                        @endforeach
-                    </nav>
-                </section>
-                </div>
+                <nav class="overview-links" aria-label="Barangay records and tools">
+                    <a href="{{ route('barangay.registry.active') }}"><x-app-icon name="users" /> Resident registry</a>
+                    <a href="{{ route('concerns.index') }}"><x-app-icon name="activity" /> Resident concerns</a>
+                    <a href="{{ route('offline.household') }}"><x-app-icon name="form" /> Household survey</a>
+                    <a href="{{ route('spatial.index') }}"><x-app-icon name="map" /> Household map</a>
+                </nav>
                 <section class="overview-community" aria-labelledby="community-summary-title">
                     <div class="admin-section-heading">
-                        <div><span>Community</span><h2 id="community-summary-title">Resident summary</h2></div>
-                        <p>Population records and resident groups at a glance.</p>
+                        <div><h2 id="community-summary-title">Resident summary</h2></div>
                     </div>
                     @if (isset($populationCounts))
                         <x-resident-population-charts :counts="$populationCounts" :barangay="$barangay" />
@@ -163,7 +141,8 @@
                                                         <small>Ref: {{ $documentRequest->payment_reference }}<br>Paid: {{ optional($documentRequest->payment_transaction_at)->format('M d, Y h:i A') }}<br>{{ $documentRequest->payer_name }} &middot; {{ $documentRequest->payer_mobile }}</small>
                                                     @endif
                                                     @if ($documentRequest->payment_proof_path && $documentRequest->payment_method === App\Models\DocumentRequest::PAYMENT_METHOD_GCASH)
-                                                        <a href="{{ route('document-payments.proof', $documentRequest) }}">Open receipt proof</a>
+                                                        <a href="{{ route('document-payments.proof', $documentRequest) }}" target="_blank" rel="noopener">Open receipt proof</a>
+                                                        <a href="{{ route('document-payments.proof', [$documentRequest, 'download' => 1]) }}">Download receipt proof</a>
                                                     @endif
                                                     @if ($documentRequest->payment_status === App\Models\DocumentRequest::PAYMENT_PENDING)
                                                         <small>Match the reference, amount, and time in the official GCash for Business portal before verifying.</small>

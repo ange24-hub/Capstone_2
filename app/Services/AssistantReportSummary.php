@@ -16,14 +16,14 @@ class AssistantReportSummary
             return null;
         }
         if (! $user->hasAnyRole([User::ROLE_MUNICIPAL_LGU, User::ROLE_BARANGAY]) || ! $user->isApproved()) {
-            return $this->answer(app()->getLocale() === 'ceb' ? 'Ang prediction analytics para ra sa approved Municipal LGU administrator. Ang barangay account makapadayon sa pag-andam ug pag-review sa report history.' : 'Prediction analytics is available to approved Municipal LGU administrators only. Barangay accounts can prepare and review their report history.');
+            return $this->answer(app()->getLocale() === 'ceb' ? 'Ang prediction analytics para ra sa approved DILG staff administrator. Ang barangay account makapadayon sa pag-andam ug pag-review sa report history.' : 'Prediction analytics is available to approved DILG staff administrators only. Barangay accounts can prepare and review their report history.');
         }
         if (app(AssistantKnowledgeBase::class)->isWorkflowQuestion($question)) {
             return null;
         }
         if (! $user->hasAnyRole([User::ROLE_BARANGAY, User::ROLE_MUNICIPAL_LGU]) || ! $user->isApproved()
             || ($user->hasRole(User::ROLE_BARANGAY) && ! $user->barangay_id)) {
-            return $this->answer(AssistantLanguage::text('An approved barangay account with an assigned barangay is required to read reports.'));
+            return $this->answer(AssistantLanguage::text('An approved barangay account is required; your account must be approved and assigned to a barangay to read reports.'));
         }
 
         return $this->retiredMigrationForecastAnswer($user->barangay_id);
@@ -35,12 +35,12 @@ class AssistantReportSummary
             return null;
         }
         $migration = preg_match('/\\b(migration|migrasyon|arrivals?|departures?|movement|moved (in|out)|nibalhin|nangbalhin|balhin|moabot|mosulod|mogawas|trend)\\b/iu', $question);
-        $population = preg_match('/\\b(population|populasyon|famil(?:y|ies)|pamilya|households?|panimalay|balay|pwd|seniors?|tigulang|sc|male|female|lalaki|lalake|babaye|edad|ages?|bata|children|adults?|inhabitants?|residente|tawo|resident count)\\b/iu', $question);
+        $population = preg_match('/\\b(population|populasyon|registry|rehistro|famil(?:y|ies)|pamilya|households?|panimalay|balay|pwd|seniors?|tigulang|sc|male|female|lalaki|lalake|babaye|edad|ages?|bata|children|adults?|inhabitants?|residente|tawo|resident count)\\b/iu', $question);
         if (! $migration && ! $population) {
             return null;
         }
         if ($user->hasRole(User::ROLE_BARANGAY) && (! $user->isApproved() || ! $user->barangay_id)) {
-            return $this->answer(AssistantLanguage::text('An approved barangay account with an assigned barangay is required to read reports.'));
+            return $this->answer(AssistantLanguage::text('An approved barangay account is required; your account must be approved and assigned to a barangay to read reports.'));
         }
         $barangays = Barangay::orderBy('name')->get(['id', 'name']);
         $mentioned = $barangays->filter(fn ($area) => preg_match('/(?<![\\pL\\pN])'.preg_quote($area->name, '/').'(?![\\pL\\pN])/iu', $question));
@@ -98,7 +98,7 @@ class AssistantReportSummary
         }
         if ($migration && preg_match('/\\b(forecast|predict|prediction|estimate|seasonal|next year)\\b/iu', $question)) {
             if (! $user->hasAnyRole([User::ROLE_MUNICIPAL_LGU, User::ROLE_BARANGAY]) || ! $user->isApproved()) {
-                return $this->answer(app()->getLocale() === 'ceb' ? 'Ang prediction analytics para ra sa approved Municipal LGU administrator.' : 'Prediction analytics is available to approved Municipal LGU administrators only.');
+                return $this->answer(app()->getLocale() === 'ceb' ? 'Ang prediction analytics para ra sa approved DILG staff administrator.' : 'Prediction analytics is available to approved DILG staff administrators only.');
             }
             return $this->retiredMigrationForecastAnswer($areaId);
         }

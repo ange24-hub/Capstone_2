@@ -14,9 +14,10 @@
     @php
         $editingReport = ($rbiSection ?? '') === 'history' ? null : $draftRbiUpdate;
         $rbiSection = $rbiSection ?? 'residents';
-        $rbiFormRoute = $rbiSection === 'deceased' ? 'barangay.rbi-updates.deceased' : 'barangay.rbi-updates.residents';
         $formRows = array_map([\App\Support\HouseholdRbi::class, 'normalize'], old('rows', $editingReport?->rows ?: [['household_head' => '']]));
-        $memberFields = collect($rbiRowFields)->except('household_head')->all();
+        $formVersion = $editingReport?->formVersion ?? \App\Models\RbiFormVersion::current();
+        $memberFields = $formVersion->entryFields();
+        $extraTypes = array_column($formVersion->extra_columns ?? [], 'type', 'key');
         $requiredMemberFields = ['last_name', 'first_name', 'sex', 'recorded_age', 'civil_status', 'birth_place', 'religion', 'birth_date'];
         $formFamilies = [];
 
@@ -50,24 +51,20 @@
                 <div class="rbi-report-heading">
                     <span class="rbi-report-emblem" aria-hidden="true"><x-app-icon name="form" /></span>
                     <div>
-                        <span class="rbi-report-eyebrow">RBI Monthly Form</span>
                         <h1>{{ $rbiSection === 'history' ? 'Report history' : 'Monthly RBI form' }}</h1>
-                        <p>Barangay {{ $barangay?->name ?: 'not set' }} <span aria-hidden="true">&middot;</span> Monthly reporting</p>
+                        @if($editingReport)<p>{{ $editingReport->reporting_month->format('F Y') }} · {{ $editingReport->statusLabel() }}</p>@endif
                     </div>
                 </div>
-                <div class="rbi-report-downloads" aria-label="Workspace actions">
-                    @if($rbiSection === 'history')
-                    <a class="rbi-report-button rbi-history-create" href="{{ route('barangay.rbi-updates.residents',['new'=>1]) }}"><x-app-icon name="form" />New monthly form</a>
-                    <a class="rbi-report-button rbi-report-pdf" href="{{ route('dashboard.barangay') }}">Back to Dashboard</a>
-                    @else
-                    <a class="rbi-report-button rbi-report-pdf" href="{{ route('dashboard.barangay') }}">Back to Dashboard</a>
-                    @if ($editingReport)
-                        <a class="rbi-report-button rbi-report-word" href="{{ route($rbiFormRoute, ['new' => 1]) }}">Start Another Month</a>
+                <nav class="rbi-report-downloads" aria-label="Report actions">
+                    @if($rbiSection === 'history' || $editingReport)
+                        <a class="rbi-report-button rbi-history-create" href="{{ route('barangay.rbi-updates.residents', ['new' => 1]) }}"><x-app-icon name="form" />New monthly form</a>
                     @endif
+                    @if($rbiSection !== 'history')
+                        <a class="rbi-report-button" href="{{ route('barangay.rbi-updates.history') }}"><x-app-icon name="calendar" />Report history</a>
                     @endif
-                </div>
+                </nav>
             </header>
-            @if($rbiSection !== 'history')
+            @if($rbiSection === 'history')
             <div class="rbi-report-metrics" aria-label="Monthly reports summary">
                 <article class="rbi-report-metric rbi-metric-residents">
                     <span class="rbi-metric-icon" aria-hidden="true"><x-app-icon name="check" /></span>
@@ -82,12 +79,6 @@
         </div>
 
         @if($rbiSection !== 'history')
-        <nav class="rbi-subpages" aria-label="RBI Forms subpages">
-            <a href="{{ route('barangay.rbi-updates.residents', ['new' => 1]) }}" @if ($rbiSection !== 'history') aria-current="page" @endif><x-app-icon name="users" /><span>Monthly RBI form</span></a>
-            <a href="{{ route('barangay.rbi-updates.history') }}" @if($rbiSection === 'history') aria-current="page" @endif><x-app-icon name="calendar" /><span>Report history</span></a>
-        </nav>
-        @endif
-        @if($rbiSection !== 'history')
         <nav class="rbi-section-nav" aria-label="RBI form sections">
             <a href="#family-section" data-rbi-step-link="residents"><span>A</span> Registered inhabitants</a>
             <a href="#deceased-section" data-rbi-step-link="deceased"><span>B</span> Deceased inhabitants</a>
@@ -101,9 +92,7 @@
             <div class="workflow-card highlight-card rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" id="submitted-report">
                 <div class="workflow-head flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
-                        <span class="step-pill">Submission Complete</span>
-                        <h2 class="section-title text-lg font-semibold text-slate-900">{{ optional($submittedReport->reporting_month)->format('F Y') }} RBI form is now displayed in the records</h2>
-                        <p>Municipal LGU has received this form. A copy also remains in the secretary's Monthly RBI Form History below.</p>
+                        <h2 class="section-title text-lg font-semibold text-slate-900">{{ optional($submittedReport->reporting_month)->format('F Y') }} report submitted</h2>
                     </div>
                     <x-status-badge :status="$submittedReport->status">{{ $submittedReport->statusLabel() }}</x-status-badge>
                 </div>
@@ -125,15 +114,7 @@
             <div class="errors rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">This secretary account is not assigned to a barangay.</div>
         @elseif($rbiSection !== 'history')
             <div class="workflow-card report-editor rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" id="monthly-report">
-                <div class="workflow-head flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-                    <div>
-                        <span class="step-pill">{{ $editingReport ? ($editingReport->status === App\Models\BarangayRbiUpdate::STATUS_SUBMITTED ? 'Update Submitted Monthly Form' : 'Continue Monthly Draft') : 'New Monthly Form' }}</span>
-                        <h2 class="section-title text-lg font-semibold text-slate-900">Monthly RBI form</h2>
-                        <p>Complete Sections A and B, then certify and save.</p>
-                    </div>
-                    <span class="rbi-required-note"><x-required-mark /> Required fields</span>
-                    @if ($editingReport)<x-status-badge :status="$editingReport->status">{{ $editingReport->statusLabel() }}</x-status-badge>@endif
-                </div>
+                <small class="rbi-required-note"><x-required-mark /> Required fields</small>
 
                 @include('rbi-updates.forms.residents')
             </div>
@@ -167,12 +148,12 @@
                 @foreach ($memberFields as $field => $label)
                     <div>
                         <label>{{ $label }} @if(in_array($field, $requiredMemberFields, true))<x-required-mark />@endif</label>
-                        @if (in_array($field, ['civil_status', 'education_level', 'religion'], true))
+                        @if (isset(App\Support\RbiFieldOptions::all()[$field]))
                             <x-rbi-dropdown :field="$field" :row-field="true" :required="in_array($field, $requiredMemberFields, true)" />
                         @elseif ($field === 'sex')
                             <select data-row-field="{{ $field }}" required><option value=""></option><option value="Male">Male</option><option value="Female">Female</option></select>
                         @else
-                            <input data-row-field="{{ $field }}" type="{{ $field === 'birth_date' ? 'date' : 'text' }}" @required(in_array($field, $requiredMemberFields, true)) @if($field === 'recorded_age') maxlength="30" placeholder="e.g. 25 or 2 months old" @endif>
+                            <input data-row-field="{{ $field }}" type="{{ $extraTypes[$field] ?? ($field === 'birth_date' ? 'date' : 'text') }}" @if(($extraTypes[$field] ?? null) === 'number') step="any" @endif @required(in_array($field, $requiredMemberFields, true)) @if($field === 'recorded_age') maxlength="30" placeholder="e.g. 25 or 2 months old" @endif>
                         @endif
                     </div>
                 @endforeach

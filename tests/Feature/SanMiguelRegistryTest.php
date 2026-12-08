@@ -29,7 +29,7 @@ class SanMiguelRegistryTest extends TestCase
         $this->actingAs($staff)->get(route('barangay.registry.active'))->assertOk()
             ->assertViewHas('registryHouseholdCount', 1)->assertSee('HerePerson')->assertSee('OverseasPerson')->assertSee('CebuPerson');
         foreach (['living_here' => 'HerePerson', 'living_elsewhere' => 'OverseasPerson', 'unconfirmed' => 'CebuPerson'] as $scope => $name) {
-            $this->get(route('barangay.residence.index', ['scope' => $scope]))->assertOk()
+            $this->get($scope === 'living_elsewhere' ? route('barangay.registry.moved-out') : route('barangay.residence.index', ['scope' => $scope]))->assertOk()
                 ->assertViewHas('residents', fn ($rows) => $rows->total() === 1 && $rows->first()->first_name === $name);
         }
         $this->get(route('barangay.registry.moved-out'))->assertOk()->assertViewHas('residents', fn ($rows) => $rows->total() === 1);

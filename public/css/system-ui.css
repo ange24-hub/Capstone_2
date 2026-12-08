@@ -2,17 +2,215 @@
    Important declarations follow the existing layered theme convention. Keeping
    this layer after print-overrides preserves official print/document layouts. */
 @font-face {
-    font-family: "Inter";
-    src: url("../fonts/inter/InterVariable.woff2") format("woff2");
+    font-family: "Roboto";
+    src: url("../fonts/roboto/RobotoLatin.woff2") format("woff2");
     font-style: normal;
-    font-weight: 100 900;
+    font-weight: 400 900;
     font-display: swap;
+}
+@layer interface-type {
+    @media screen {
+        :root, body {
+            --interface-font: "Roboto", Arial, sans-serif;
+            --office-accent: #15594e;
+            --office-line: #cdd9d6;
+            --office-selected: #d8eee7;
+            --office-heading: #dcefe8;
+            --office-paper: #ffffff;
+            --office-blue: #296396;
+            --office-sky: #e6f2fc;
+            --office-gold: #ad741d;
+            --office-wheat: #fff1d6;
+            --to-tint: var(--office-selected) !important;
+            --to-line: var(--office-line) !important;
+            --to-primary-hover: #183b29 !important;
+            --to-primary: var(--office-accent) !important;
+            --to-canvas: #f3f6f5 !important;
+            --to-ink: #000 !important;
+            --to-text: #000 !important;
+            --to-muted: #414141 !important;
+        }
+
+        body, :where(body) :is(main, header, nav, aside, footer, section, article, div, h1, h2, h3, h4, h5, h6, label, input, button, select, textarea, a, p, span, strong, em, small, ul, ol, li, dl, dt, dd, table, th, td, summary, legend, time):not(:where(.population-monitoring-paper *, .rbi-document-preview *, .rbi-word-page *, .rbi-source-table *, .registry-document-table *, .leaflet-container *)) {
+            font-family: var(--interface-font) !important;
+        }
+
+        body, :where(#main-content, .app-header, #app-sidebar, .public-site-header, footer) :is(h1, h2, h3, h4, h5, h6, p, label, input, select, textarea, legend, summary, small, a, strong, dt, dd, li, th, td, em, span, time):not(:where(#home-landing *, .population-monitoring-paper *, .rbi-document-preview *, .rbi-word-page *, .rbi-source-table *, .registry-document-table *, .leaflet-container *, [aria-hidden="true"], .app-icon, button *, .button *, .required-mark)) {
+            color: #000 !important;
+        }
+
+        :is(h1, h2, h3, h4, h5, h6) { letter-spacing: normal !important; }
+        :is(input, textarea)::placeholder { color: #545454 !important; opacity: 1; }
+        :is(#app-sidebar, .public-footer, .public-footer-bottom) {
+            background: #f5faf8 !important;
+            border-color: var(--office-line) !important;
+        }
+        :is(.public-site-header, .app-header) { border-top: 4px solid var(--office-accent) !important; box-shadow: none !important; }
+        :is(.professional-shell .app-main, .professional-shell #main-content) { background: var(--to-canvas) !important; }
+        .professional-public #main-content { background: var(--office-paper) !important; }
+        :is(.public-site-header, .app-header) { background: var(--office-paper) !important; }
+        #app-sidebar .app-brand {
+            background: var(--office-accent) !important;
+            border: 0 !important;
+            border-bottom: 3px solid #d9ac5f !important;
+            border-radius: 8px !important;
+            padding: 14px 10px !important;
+        }
+        #app-sidebar .app-brand :is(strong, small, em) { color: white !important; }
+        .sidebar-collapsed #app-sidebar .app-brand { padding-inline: 0 !important; }
+        :is(.profile-navigation-trigger, .desktop-sidebar-button, .mobile-menu-button) { background: #f0f3ea !important; border-color: var(--office-line) !important; }
+        :is(.clean-table, .compact-data-table, .data-table) thead th { background: #e9eee3 !important; color: #111 !important; }
+        :where(.professional-shell, .professional-public) :is(input[type="checkbox"], input[type="radio"], progress) { accent-color: var(--office-accent) !important; }
+        :is(.professional-shell, .professional-public) button[type="submit"]:not(:where(.secondary-button, .danger-button, [class*="reject"], [class*="delete"], [disabled])) {
+            background: var(--office-accent) !important;
+            border-color: var(--office-accent) !important;
+            color: white !important;
+        }
+        .professional-shell .header-logout button[type="submit"] { background: transparent !important; border-color: var(--office-line) !important; color: #111 !important; }
+        :is(.professional-shell, .professional-public) .danger-button { background: #872f31 !important; border-color: #872f31 !important; color: #fff !important; }
+        #app-sidebar .side-nav a { background: transparent !important; }
+        #app-sidebar .side-nav a:is(:hover, :focus-visible, .active, [aria-current="page"]) {
+            background: var(--office-selected) !important;
+            border-color: #abbca9 !important;
+            box-shadow: inset 3px 0 var(--office-accent) !important;
+        }
+        #app-sidebar :is(.side-section, .nav-mark, .sidebar-close-button),
+        .brgy-link-arrow { color: #222 !important; }
+        #app-sidebar .side-nav > a.active {
+            background: var(--office-selected) !important;
+            border-color: transparent !important;
+            box-shadow: inset 4px 0 var(--office-accent) !important;
+        }
+        #app-sidebar .nav-mark { color: var(--office-accent) !important; }
+        .public-site-header .public-brand-copy em { color: var(--office-accent) !important; }
+        .professional-public .auth-panel { border-top: 4px solid var(--office-accent) !important; }
+        .professional-public .registration-card { border-top: 4px solid var(--office-blue) !important; }
+        .professional-public #services .public-section-head {
+            padding: 20px !important;
+            border: 1px solid #c4dfd6 !important;
+            border-radius: 12px !important;
+            background: var(--office-heading) !important;
+        }
+        .professional-public #services .service-card {
+            --service-accent: var(--office-accent);
+            --service-tint: var(--office-selected);
+            border: 1px solid var(--office-line) !important;
+            border-top: 3px solid var(--service-accent) !important;
+            border-radius: 9px !important;
+            box-shadow: none !important;
+        }
+        .professional-public #services .service-card:nth-child(2) { --service-accent: var(--office-blue); --service-tint: var(--office-sky); }
+        .professional-public #services .service-card:nth-child(3) { --service-accent: var(--office-gold); --service-tint: var(--office-wheat); }
+        .professional-public #services .service-icon { background: var(--service-tint) !important; color: var(--service-accent) !important; }
+        #main-content .civic-status--warning { background: var(--office-wheat) !important; border-color: #dfbc77 !important; }
+        #main-content .civic-status--info { background: var(--office-sky) !important; border-color: #a7c7e4 !important; }
+        #main-content .civic-status--success { background: var(--office-selected) !important; border-color: #9ac7b6 !important; }
+        :is(.municipal-hero, .dashboard-page-header, .rbi-report-header) {
+            background: transparent !important;
+            border: 0 !important;
+            border-bottom: 1px solid var(--office-line) !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+        }
+        .professional-shell #main-content :is(.dashboard-page-header, .page-head, .government-page-heading, .profile-heading, .profile-page-heading, .municipal-directory-header, .history-heading, .population-page-heading):has(h1) {
+            padding: clamp(16px, 2.5vw, 28px) !important;
+            background: var(--office-heading) !important;
+            border: 1px solid #c4dfd6 !important;
+            border-radius: 12px !important;
+            box-shadow: none !important;
+        }
+        .professional-shell #main-content :is(.workflow-card, .government-content-card, .dashboard-card):not(:where(.rbi-document-preview *, .rbi-word-page *, .population-monitoring-paper *, .leaflet-container *)) {
+            border-color: var(--office-line) !important;
+            border-radius: 9px !important;
+            box-shadow: none !important;
+        }
+        .professional-shell #main-content :is(.registry-section-nav, .migration-section-nav, .resident-section-nav, .population-page-tabs) a[aria-current="page"] {
+            color: #111 !important;
+            background: var(--office-selected) !important;
+            border-color: #a1c3b8 !important;
+        }
+        .rbi-report-header { padding-inline: 0 !important; }
+        #main-content .rbi-workspace-overview .rbi-report-header {
+            padding: 16px 20px !important;
+            background: var(--office-sky) !important;
+            border: 1px solid #c1d9ea !important;
+            border-left: 4px solid var(--office-blue) !important;
+            border-radius: 8px !important;
+        }
+        :is(.rbi-report-emblem, .workspace-heading-emblem) { display: none !important; }
+        :is(.panel, .dashboard-card, .metric-card, .report-editor, .brgy-work-card, .registration-card, .auth-panel, .profile-navigation-trigger, .side-nav a, .secondary-button, .rbi-report-button, .public-nav a) {
+            border-radius: 4px !important;
+            box-shadow: none !important;
+        }
+        :is(.public-nav a, .municipal-hero-actions a, #main-content .rbi-report-button, #main-content .button.secondary-button) {
+            color: #000 !important;
+            background: #fff !important;
+            border-color: var(--office-line) !important;
+        }
+        .public-nav a[aria-current="page"] { box-shadow: inset 0 -2px var(--office-accent) !important; }
+        :is(.public-nav a:hover, .municipal-hero-actions a:hover, #main-content .rbi-report-button:hover) {
+            background: var(--office-selected) !important;
+        }
+        :is(.public-nav .public-register-link, #main-content .button:not(.secondary-button), #main-content .primary-block, #rbi-monthly-form button:not(.secondary-button), .assistant-launcher) {
+            color: #fff !important;
+            background: var(--office-accent) !important;
+            border-color: var(--office-accent) !important;
+            border-radius: 4px !important;
+        }
+        :is(.public-nav .public-register-link, #main-content .primary-block, #rbi-monthly-form button:not(.secondary-button)):hover { background: #183b29 !important; }
+        :is(.rbi-section-nav, #rbi-monthly-form [data-rbi-common-fields], #rbi-monthly-form .family-entry-card) {
+            background: transparent !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding-inline: 0 !important;
+        }
+        .rbi-section-nav a {
+            border: 0 !important;
+            border-bottom: 2px solid var(--office-line) !important;
+            background: transparent !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+        }
+        .rbi-section-nav a[aria-current="step"] { border-bottom-color: var(--office-accent) !important; }
+        :is(.rbi-section-nav a span, .rbi-section-letter, .step-pill, .profile-navigation-avatar) {
+            background: var(--office-selected) !important;
+            color: #111 !important;
+            border-radius: 3px !important;
+        }
+        #rbi-monthly-form :is(.member-entry-card, .signature-pad-field) {
+            background: #f8f8f6 !important;
+            border-color: var(--office-line) !important;
+            border-radius: 4px !important;
+        }
+        #rbi-monthly-form :is(input, select, textarea) { border-radius: 3px !important; }
+        :where(.professional-public, .professional-shell) :is(a, button, input, select, textarea, summary):focus-visible {
+            outline: 3px solid #377047 !important;
+            outline-offset: 2px !important;
+        }
+        @media (max-width: 600px) {
+            .public-nav {
+                display: flex !important;
+                gap: 3px !important;
+                width: 100% !important;
+                flex-wrap: nowrap !important;
+            }
+            .public-nav a {
+                flex: 1 1 auto !important;
+                min-width: 0 !important;
+                width: auto !important;
+                min-height: 44px !important;
+                padding: 5px !important;
+                white-space: normal !important;
+            }
+        }
+    }
 }
 @layer system-ui {
     @media screen {
         :is(.professional-shell, .professional-public),
         :is(.professional-shell, .professional-public) :is(h1,h2,h3,h4,h5,h6,p,a,button,input,select,textarea,strong,small,label,dt,dd,span,em,table,summary,legend):not(:where(.population-monitoring-paper *, .rbi-document-preview *, .rbi-word-page *, .rbi-source-table *, .leaflet-container *)) {
-            font-family: "Inter", "Segoe UI", system-ui, sans-serif !important;
+            font-family: var(--interface-font) !important;
             font-optical-sizing: auto;
         }
         :root {
@@ -21,10 +219,10 @@
             --to-primary-hover: #10575f !important;
             --to-accent: #d2ac65 !important;
             --to-tint: #e8f5f3 !important;
-            --to-canvas: #f2f6fa !important;
+            --to-canvas: #f6f7f8 !important;
             --to-surface: #ffffff !important;
             --to-subtle: #f5f8fb !important;
-            --to-line: #dce6ee !important;
+            --to-line: #dce1e5 !important;
             --to-ink: #19384e !important;
             --to-text: #415c70 !important;
             --to-muted: #61798a !important;
@@ -38,13 +236,13 @@
         .professional-shell .app-main,
         .professional-public #main-content { background: var(--to-canvas) !important; }
         .professional-content #main-content {
-            background: radial-gradient(ellipse at 100% 0, #dcefeb70, transparent 42%), var(--to-canvas) !important;
+            background: var(--to-canvas) !important;
         }
         .professional-shell #app-sidebar {
-            background: radial-gradient(ellipse at top left, #25677366, transparent 65%), linear-gradient(170deg, #173b53, #102b41 65%, #10474c) !important;
+            background: #173546 !important;
             border-right: 1px solid #254c60 !important;
-            border-top: 3px solid var(--to-accent) !important;
-            box-shadow: 4px 0 24px #183d4e0b !important;
+            border-top: 0 !important;
+            box-shadow: none !important;
         }
         .professional-shell #app-sidebar .app-brand { padding-bottom: 18px !important; }
         .professional-shell #app-sidebar .app-brand em { color: #e1c486 !important; letter-spacing: .12em !important; }
@@ -63,9 +261,9 @@
         }
         .professional-shell #app-sidebar .side-nav > a:hover { background: #ffffff10 !important; color: #fff !important; }
         .professional-shell #app-sidebar .side-nav > a.active {
-            background: linear-gradient(100deg, #247a7e, #20626c) !important;
+            background: #245662 !important;
             color: #fff !important;
-            box-shadow: inset 3px 0 #e6c585, 0 4px 12px #061e3020 !important;
+            box-shadow: inset 3px 0 #8dd9d0 !important;
             font-weight: 600 !important;
         }
         .professional-shell #app-sidebar .nav-mark { color: #93c9cb !important; }
@@ -87,13 +285,13 @@
 
         /* A compact title, an icon and a small accent give each task a clear start. */
         .professional-content #main-content :is(.dashboard-page-header, .page-head, .government-page-heading, .profile-page-heading, .municipal-directory-header, .dashboard-hero, .municipal-hero) {
-            padding: 22px 24px !important;
+            padding: 4px 0 18px !important;
             gap: 16px !important;
-            border: 1px solid var(--to-line) !important;
-            border-left: 4px solid #27888a !important;
-            border-radius: 16px !important;
-            background: linear-gradient(110deg, #ffffff 55%, #edf8f6) !important;
-            box-shadow: 0 4px 18px #173b5305 !important;
+            border: 0 !important;
+            border-bottom: 1px solid var(--to-line) !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
         }
         .professional-content #main-content :is(.dashboard-page-header, .page-head, .government-page-heading, .profile-page-heading, .municipal-directory-header, .dashboard-hero, .municipal-hero) h1 {
             font-size: clamp(23px, 2.1vw, 30px) !important;
@@ -125,8 +323,8 @@
         .professional-content #main-content :is(.panel, .dashboard-card, .workflow-card, .government-content-card, .government-side-card, .government-stat-card, .metric-card, .brgy-work-card, .brgy-quick-links, .community-analytics, .population-chart, .population-report-section, .profile-section, .profile-account-card, .municipal-directory-card, .decision-card, .gis-map-card, .gis-household-list, .gis-legend, .gis-physical-profile) {
             background: #fff !important;
             border: 1px solid var(--to-line) !important;
-            border-radius: 14px !important;
-            box-shadow: 0 4px 16px #173b5305 !important;
+            border-radius: 8px !important;
+            box-shadow: none !important;
         }
         .professional-content #main-content :is(.dashboard-card-header, .workflow-head, .government-card-header, .profile-section-heading, .brgy-work-card > header) {
             border-color: #e6edf2 !important;
@@ -137,14 +335,11 @@
             letter-spacing: -.02em !important;
         }
         .professional-content #main-content :is(.metric-card, .population-metric, .government-stat-card) {
-            border-top: 3px solid #438ab2 !important;
+            border-top: 1px solid var(--to-line) !important;
             padding: 18px !important;
             min-height: 112px !important;
-            border-radius: 14px !important;
+            border-radius: 8px !important;
         }
-        .professional-content #main-content :is(.metric-success, .population-metric:nth-child(2)) { border-top-color: #27967f !important; }
-        .professional-content #main-content :is(.metric-warning, .population-metric:nth-child(3)) { border-top-color: #d2ac65 !important; }
-        .professional-content #main-content :is(.metric-neutral, .population-metric:nth-child(4)) { border-top-color: #8a80ba !important; }
         .professional-content #main-content :is(.metric-icon, .brgy-tool-icon, .workspace-launcher-icon, .context-icon, .content-panel-heading > span) {
             background: #e7f3f4 !important;
             color: #1a747b !important;
@@ -244,7 +439,8 @@
             background: radial-gradient(circle at 10% 0, #388f9066, transparent 65%), linear-gradient(155deg, #173b53, #10464c) !important;
             border-top-color: var(--to-accent) !important;
         }
-        .professional-public .portal-login-form { box-shadow: none !important; }
+        .professional-public .public-sign-in { width: min(100% - 32px, 440px); margin: clamp(28px, 7vh, 72px) auto; }
+        .professional-public .public-sign-in .portal-login-form { width: 100% !important; margin: 0 !important; padding: clamp(22px, 4vw, 34px) !important; border: 1px solid var(--to-line) !important; border-radius: 10px !important; box-shadow: none !important; }
         .professional-public .portal-login-features span { border-color: #ffffff30 !important; background: #ffffff0a !important; border-radius: 8px !important; }
         .professional-public #home-landing .landing-hero { background: radial-gradient(ellipse at 85% 0, #338a8760, transparent 60%), linear-gradient(120deg, #15394f, #17545c) !important; }
         .professional-public #home-landing .landing-service-card { border-radius: 16px !important; box-shadow: 0 5px 20px #173b5308 !important; }
@@ -253,10 +449,9 @@
 
         /* Monthly RBI workspace chrome; the official document stays independent. */
         .professional-shell .rbi-workspace-overview .rbi-report-header {
-            background: linear-gradient(110deg, #fff 55%, #edf8f6) !important;
+            background: #fff !important;
             border: 1px solid var(--to-line) !important;
-            border-left: 4px solid #27888a !important;
-            border-radius: 16px !important;
+            border-radius: 8px !important;
         }
         .professional-shell .rbi-subpages a[aria-current="page"] { background: #166d75 !important; color: #fff !important; border-color: #166d75 !important; }
         .professional-shell .rbi-section-nav a { border-radius: 9px !important; }
@@ -265,7 +460,7 @@
         /* Reports share a compact workspace header, readable filters and actions. */
         .professional-shell :is(.population-page-heading, .population-submission-toolbar) {
             padding: 20px 22px !important;
-            background: linear-gradient(110deg, #fff 65%, #eef8f6) !important;
+            background: #fff !important;
             border: 1px solid #dce6ee !important;
             border-radius: 14px !important;
         }

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\BarangayRbiUpdate;
-use App\Support\HouseholdRbi;
 use App\Support\RegistryRemarks;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -18,6 +17,8 @@ class RbiSpreadsheet
     {
         $rows = [];
         $breaks = [];
+        $fields = $report->formVersion->memberFields();
+        $columnCount = count($fields);
         $cell = fn (int $column, int $span, string $value, string $style = 'meta', int $rowspan = 1): array => compact('column', 'span', 'value', 'style', 'rowspan');
         $add = function (array $cells = [], int $height = 20) use (&$rows): void {
             $rows[] = ['number' => count($rows) + 1, 'height' => $height, 'cells' => $cells];
@@ -27,29 +28,30 @@ class RbiSpreadsheet
             if ($pageIndex > 0) {
                 $breaks[] = count($rows);
             }
-            $add([$cell(1, 15, 'RECORD OF BARANGAY INHABITANTS BY HOUSEHOLD', 'title')], 30);
+            $title = $cell(1, $columnCount, BarangayRbiUpdate::DOCUMENT_TITLE, 'title');
+            $add([$title + ['logo' => (bool) $report->logo_path]], $report->logo_path ? 66 : 30);
             $add([], 10);
             foreach ([['A. REGION:', 'VIII'], ['B. PROVINCE:', 'SOUTHERN LEYTE'],
                 ['C. CITY/MUNICIPALITY:', 'TOMAS OPPUS'], ['D. BARANGAY:', $report->barangay_name ?? '']] as [$label, $value]) {
-                $add([$cell(1, 15, $label.' '.$value)]);
+                $add([$cell(1, $columnCount, $label.' '.$value)]);
             }
             $add([$cell(1, 8, 'E. HOUSEHOLD NO.: '.($page['household_number'] ?? '')),
-                $cell(9, 7, 'DATE ACCOMPLISHED: '.$report->accomplishedDate()->format('m/d/Y'))]);
-            $add([$cell(1, 15, 'Household head: '.$page['household_head'].' | For the month of '
+                $cell(9, $columnCount - 8, 'DATE ACCOMPLISHED: '.$report->accomplishedDate()->format('m/d/Y'))]);
+            $add([$cell(1, $columnCount, 'Household head: '.$page['household_head'].' | For the month of '
                 .strtoupper($report->reporting_month?->format('F Y') ?? 'NOT SET').($page['continued'] ? ' | CONTINUED' : ''), 'context')], 24);
             $add([], 10);
 
             $headers = [$cell(1, 4, 'NAME', 'heading')];
-            foreach (array_slice(array_values(HouseholdRbi::fields()), 4) as $index => $label) {
+            foreach (array_slice(array_values($fields), 4) as $index => $label) {
                 $headers[] = $cell($index + 5, 1, $label, 'heading', 2);
             }
             $add($headers, 32);
             $add(array_map(fn ($label, $index) => $cell($index + 1, 1, $label, 'heading'),
-                array_slice(array_values(HouseholdRbi::fields()), 0, 4), range(0, 3)), 32);
+                array_slice(array_values($fields), 0, 4), range(0, 3)), 32);
 
             foreach (array_pad($page['members'], 7, []) as $member) {
                 $cells = [];
-                foreach (array_keys(HouseholdRbi::fields()) as $index => $field) {
+                foreach (array_keys($fields) as $index => $field) {
                     $value = (string) ($member[$field] ?? '');
                     $value = match ($field) {
                         'birth_date' => $this->date($value, 'm-d-y'),
@@ -63,10 +65,10 @@ class RbiSpreadsheet
             }
             $add([], 10);
             $add([$cell(1, 11, 'B. Name of Deceased Registered Brgy. Inhabitant', 'heading'),
-                $cell(12, 4, 'Date of Death', 'heading')], 24);
+                $cell(12, $columnCount - 11, 'Date of Death', 'heading')], 24);
             foreach (array_pad($page['deceased'], 3, []) as $death) {
                 $add([$cell(1, 11, (string) ($death['deceased_name'] ?? ''), 'text'),
-                    $cell(12, 4, $this->date((string) ($death['death_date'] ?? '')), 'text')], 22);
+                    $cell(12, $columnCount - 11, $this->date((string) ($death['death_date'] ?? '')), 'text')], 22);
             }
             $add([], 10);
             if ($page['show_signatures']) {
@@ -86,19 +88,21 @@ class RbiSpreadsheet
         }
 
         return ['rows' => $rows, 'breaks' => $breaks,
-            'columns' => array_map(fn (int $width): float => $width * 2.5, HouseholdRbi::widths())];
+            'columnLetters' => array_map($this->column(...), range(1, $columnCount)),
+            'columns' => array_map(fn (int $width): float => $width * 2.5, $report->formVersion->columnWidths())];
     }
 
     public function build(BarangayRbiUpdate $report, array $pages): string
     {
         $layout = $this->layout($report, $pages);
         $media = [];
-        foreach (['secretary' => 'prepared_signature_path', 'certified' => 'certified_signature_path', 'captain' => 'attested_signature_path'] as $type => $field) {
+        foreach (['logo' => 'logo_path', 'secretary' => 'prepared_signature_path', 'certified' => 'certified_signature_path', 'captain' => 'attested_signature_path'] as $type => $field) {
             $path = $report->$field;
             if (! $path || ! Storage::exists($path)) {
                 continue;
             }
             $bytes = Storage::get($path);
+            if ($type !== 'logo') $bytes = SignatureImage::frame($bytes) ?? $bytes;
             $size = @getimagesizefromstring($bytes);
             $extension = match ($size[2] ?? null) {
                 IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpeg', default => null
@@ -106,6 +110,18 @@ class RbiSpreadsheet
             if ($extension) {
                 $media[$type] = ['bytes' => $bytes, 'filename' => $type.'.'.$extension, 'width' => $size[0], 'height' => $size[1]];
             }
+        }
+        if (isset($media['logo'])) {
+            // Reserve the image's width inside the centered, merged title cell.
+            $logo = $media['logo'];
+            $logoWidth = min(112, 80 * $logo['width'] / $logo['height']);
+            $metrics = app('dompdf')->getFontMetrics();
+            $font = $metrics->getFont('Times', 'bold');
+            $textWidth = $metrics->getTextWidth(BarangayRbiUpdate::DOCUMENT_TITLE, $font, 15) * 96 / 72;
+            $spaceWidth = $metrics->getTextWidth(' ', $font, 15) * 96 / 72;
+            $spaces = (int) ceil(($logoWidth + 8) / $spaceWidth);
+            $media['logo']['titlePadding'] = str_repeat(' ', $spaces);
+            $media['logo']['groupWidth'] = $textWidth + $spaces * $spaceWidth;
         }
         // Keep exports independent of the web server's system temporary directory.
         $directory = storage_path('framework/cache');
@@ -130,10 +146,10 @@ class RbiSpreadsheet
                 $zip->addFromString('_rels/.rels', $this->relationships([['rId1', 'officeDocument', 'xl/workbook.xml']]));
                 $zip->addFromString('xl/workbook.xml', $this->xml('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
                     .'<sheets><sheet name="RBI Monthly Report" sheetId="1" r:id="rId1"/></sheets>'
-                    .'<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">\'RBI Monthly Report\'!$A$1:$O$'.count($layout['rows']).'</definedName></definedNames></workbook>'));
+                    .'<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">\'RBI Monthly Report\'!$A$1:$'.end($layout['columnLetters']).'$'.count($layout['rows']).'</definedName></definedNames></workbook>'));
                 $zip->addFromString('xl/_rels/workbook.xml.rels', $this->relationships([['rId1', 'worksheet', 'worksheets/sheet1.xml'], ['rId2', 'styles', 'styles.xml']]));
                 $zip->addFromString('xl/styles.xml', $this->styles());
-                $zip->addFromString('xl/worksheets/sheet1.xml', $this->sheet($layout, (bool) $media));
+                $zip->addFromString('xl/worksheets/sheet1.xml', $this->sheet($layout, $media));
                 if ($media) {
                     $zip->addFromString('xl/worksheets/_rels/sheet1.xml.rels', $this->relationships([['rId1', 'drawing', '../drawings/drawing1.xml']]));
                     $zip->addFromString('xl/drawings/drawing1.xml', $this->drawing($layout, $media));
@@ -160,7 +176,7 @@ class RbiSpreadsheet
         }
     }
 
-    private function sheet(array $layout, bool $hasImages): string
+    private function sheet(array $layout, array $media): string
     {
         $rows = '';
         $merges = [];
@@ -173,10 +189,11 @@ class RbiSpreadsheet
                 $end = $start + $cell['span'] - 1;
                 $lastRow = $number + $cell['rowspan'] - 1;
                 $style = self::STYLES[$cell['style']];
+                $value = (!empty($cell['logo']) ? ($media['logo']['titlePadding'] ?? '') : '').$cell['value'];
                 for ($column = $start; $column <= $end; $column++) {
                     $reference = $this->column($column).$number;
                     $cells[$column] = '<c r="'.$reference.'" s="'.$style.'" t="inlineStr"><is><t xml:space="preserve">'
-                        .$this->escape($column === $start ? $cell['value'] : '').'</t></is></c>';
+                        .$this->escape($column === $start ? $value : '').'</t></is></c>';
                     for ($next = $number + 1; $next <= $lastRow; $next++) {
                         $pending[$next][$column] = '<c r="'.$this->column($column).$next.'" s="'.$style.'"/>';
                     }
@@ -194,18 +211,18 @@ class RbiSpreadsheet
         }
         $breaks = '';
         foreach ($layout['breaks'] as $number) {
-            $breaks .= '<brk id="'.$number.'" min="0" max="14" man="1"/>';
+            $breaks .= '<brk id="'.$number.'" min="0" max="'.(count($layout['columns']) - 1).'" man="1"/>';
         }
 
         return $this->xml('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            .'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:O'.count($layout['rows']).'"/>'
+            .'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'.end($layout['columnLetters']).count($layout['rows']).'"/>'
             .'<sheetViews><sheetView workbookViewId="0" zoomScale="80"><pane ySplit="11" topLeftCell="A12" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
             .'<sheetFormatPr defaultRowHeight="20"/><cols>'.$columns.'</cols><sheetData>'.$rows.'</sheetData>'
             .'<mergeCells count="'.count($merges).'">'.implode('', $merges).'</mergeCells>'
             .'<printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.3" bottom="0.3" header="0.1" footer="0.1"/>'
             .'<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
             .($breaks ? '<rowBreaks count="'.count($layout['breaks']).'" manualBreakCount="'.count($layout['breaks']).'">'.$breaks.'</rowBreaks>' : '')
-            .($hasImages ? '<drawing r:id="rId1"/>' : '').'</worksheet>');
+            .($media ? '<drawing r:id="rId1"/>' : '').'</worksheet>');
     }
 
     private function drawing(array $layout, array $media): string
@@ -214,17 +231,29 @@ class RbiSpreadsheet
         $id = 0;
         foreach ($layout['rows'] as $row) {
             foreach ($row['cells'] as $cell) {
-                $type = $cell['signature'] ?? null;
+                $type = !empty($cell['logo']) ? 'logo' : ($cell['signature'] ?? null);
                 if (! $type || ! isset($media[$type])) {
                     continue;
                 }
                 $id++;
                 $item = $media[$type];
-                $scale = min(180 / $item['width'], 44 / $item['height']);
+                $scale = $type === 'logo'
+                    ? min(112 / $item['width'], 80 / $item['height'])
+                    : min(180 / $item['width'], 44 / $item['height']);
                 $width = (int) round($item['width'] * $scale * 9525);
                 $height = (int) round($item['height'] * $scale * 9525);
-                $anchors .= '<xdr:oneCellAnchor><xdr:from><xdr:col>'.($cell['column'] - 1).'</xdr:col><xdr:colOff>47625</xdr:colOff><xdr:row>'.($row['number'] - 1).'</xdr:row><xdr:rowOff>19050</xdr:rowOff></xdr:from>'
-                    .'<xdr:ext cx="'.$width.'" cy="'.$height.'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'.$id.'" name="'.$type.' signature '.$id.'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
+                $column = $cell['column'] - 1;
+                $pixels = array_map(fn ($width) => max(1, (int) round($width * 7)), $layout['columns']);
+                $groupWidth = array_sum(array_slice($pixels, $column, $cell['span']));
+                $contentWidth = $type === 'logo' ? $item['groupWidth'] : $width / 9525;
+                $left = max(0, ($groupWidth - $contentWidth) / 2);
+                while ($column + 1 < count($pixels) && $left >= $pixels[$column]) {
+                    $left -= $pixels[$column++];
+                }
+                $offset = (int) round($left * 9525);
+                $rowOffset = max(0, (int) round(($row['height'] * 12700 - $height) / 2));
+                $anchors .= '<xdr:oneCellAnchor><xdr:from><xdr:col>'.$column.'</xdr:col><xdr:colOff>'.$offset.'</xdr:colOff><xdr:row>'.($row['number'] - 1).'</xdr:row><xdr:rowOff>'.$rowOffset.'</xdr:rowOff></xdr:from>'
+                    .'<xdr:ext cx="'.$width.'" cy="'.$height.'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'.$id.'" name="'.($type === 'logo' ? 'RBI form logo' : $type.' signature').' '.$id.'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
                     .'<xdr:blipFill><a:blip r:embed="'.$type.'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
                     .'<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'.$width.'" cy="'.$height.'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
             }
@@ -237,7 +266,11 @@ class RbiSpreadsheet
     {
         $formats = '';
         foreach (self::STYLES as $style => $index) {
-            $font = in_array($style, ['title', 'heading', 'name'], true) ? ($style === 'title' ? 2 : 1) : 0;
+            $font = match ($style) {
+                'title' => 2,
+                'heading', 'name' => 1,
+                default => 0,
+            };
             $border = in_array($style, ['heading', 'text'], true) ? 1 : 0;
             $alignment = in_array($style, ['title', 'heading', 'center', 'name'], true) ? 'center' : 'left';
             $formats .= '<xf numFmtId="0" fontId="'.$font.'" fillId="0" borderId="'.$border.'" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'.$alignment.'" vertical="center" wrapText="1"/></xf>';
@@ -248,7 +281,7 @@ class RbiSpreadsheet
             .'<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
             .'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="7">'.$formats.'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+            .'<cellXfs count="'.count(self::STYLES).'">'.$formats.'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
     }
 
     private function relationships(array $items): string
@@ -282,6 +315,13 @@ class RbiSpreadsheet
 
     private function column(int $number): string
     {
-        return chr(64 + $number);
+        $letters = '';
+        while ($number > 0) {
+            $number--;
+            $letters = chr(65 + $number % 26).$letters;
+            $number = intdiv($number, 26);
+        }
+
+        return $letters;
     }
 }

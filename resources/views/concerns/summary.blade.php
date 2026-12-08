@@ -23,7 +23,7 @@
 @endphp
 <section class="concern-summary" aria-labelledby="concern-summary-title">
     <header class="concern-page-heading">
-        <div class="concern-title-group"><span class="concern-heading-icon"><x-app-icon name="activity" /></span><div><span class="concern-eyebrow">Municipal overview</span><h1 id="concern-summary-title">Concern summary</h1><p>{{ $selectedArea ? 'Barangay '.$selectedArea->name : 'All barangays' }} <span aria-hidden="true">·</span> Submissions since {{ $start->format('M d, Y') }}</p></div></div>
+        <div class="concern-title-group"><span class="concern-heading-icon"><x-app-icon name="activity" /></span><div><h1 id="concern-summary-title">Concern summary</h1><p>{{ $selectedArea ? 'Barangay '.$selectedArea->name : 'All barangays' }} <span aria-hidden="true">·</span> Submissions since {{ $start->format('M d, Y') }}</p></div></div>
         <span class="concern-privacy-tag"><x-app-icon name="shield" />Aggregate data only</span>
     </header>
     @include('concerns._feedback')
@@ -40,7 +40,7 @@
     @if($total === 0)<p class="concern-empty-window"><x-app-icon name="inbox" />No concerns were submitted in the selected window.</p>@endif
     <div class="concern-breakdowns">
         <section class="concern-panel" aria-labelledby="concern-categories-title">
-            <header class="concern-panel-heading"><div><h2 id="concern-categories-title">By category</h2><p>Current recorded category</p></div><span>{{ $categories->count() }} categories</span></header>
+            <header class="concern-panel-heading"><div><h2 id="concern-categories-title">By category</h2></div><span>{{ $categories->count() }} categories</span></header>
             <ul class="concern-category-list">
                 @foreach($categories as $category)
                     <li><div><span>{{ $category['label'] }}</span><strong>{{ number_format($category['count']) }}</strong></div><div class="concern-category-track" aria-hidden="true"><span style="width: {{ round(100 * $category['count'] / max(1,$total),1) }}%"></span></div></li>
@@ -48,7 +48,7 @@
             </ul>
         </section>
         <section class="concern-panel" aria-labelledby="concern-status-title">
-            <header class="concern-panel-heading"><div><h2 id="concern-status-title">Current status</h2><p>Where submitted concerns stand now</p></div><x-app-icon name="activity" /></header>
+            <header class="concern-panel-heading"><div><h2 id="concern-status-title">Current status</h2></div><x-app-icon name="activity" /></header>
             <dl class="concern-status-list">
                 @foreach(\App\Models\ResidentConcern::statuses() as $key => $label)<div><dt><i class="concern-status-dot concern-status-{{ $key }}" aria-hidden="true"></i>{{ $label }}</dt><dd>{{ number_format($rows->where('status',$key)->sum('total')) }}</dd></div>@endforeach
             </dl>

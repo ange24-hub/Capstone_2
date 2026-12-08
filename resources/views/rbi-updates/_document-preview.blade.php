@@ -7,6 +7,7 @@
 <div class="rbi-document-preview" tabindex="0" role="region" aria-label="RBI document pages">
     @foreach($wordPages as $page)
         <article class="rbi-word-page" aria-label="Page {{ $loop->iteration }}">
+            @if($generatedHistory ?? false)<div class="generated-form-label">Generated history — not an official report</div>@endif
             @include('rbi-updates._household-meta')
             @include('rbi-updates._household-table', ['tableClass' => 'rbi-word-table'])
 

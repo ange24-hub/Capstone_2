@@ -22,26 +22,38 @@ class TinagoReportHistoryEvaluation
         $dataset = $inventory['datasets'][$barangay->id];
         $unmappedMonths = array_column($inventory['unmapped_reports'], 'month');
         $rows = [];
-        for ($date = Carbon::createFromFormat('!Y-m', self::TRAIN_START); $date->format('Y-m') <= '2021-07'; $date->addMonth()) {
+        for ($date = Carbon::createFromFormat('!Y-m', self::TRAIN_START); $date->format('Y-m') <= TinagoHistoryModelReview::END; $date->addMonth()) {
             $month = $date->format('Y-m');
             $entries = $dataset['entries'][$month] ?? [];
             $pending = count(array_filter($entries, fn ($entry) => $entry['type'] === null));
             $known = in_array($month, $dataset['months'], true);
             $ambiguous = ! empty($dataset['duplicates'][$month]) || count($dataset['reports'][$month] ?? []) > 1
                 || in_array($month, $unmappedMonths, true);
+            $confirmedZero = in_array($month, TinagoHistoryModelReview::CONFIRMED_ZEROS, true);
+            $count = $known && ! $pending && ! $ambiguous
+                ? count(array_filter($entries, fn ($entry) => $entry['type'] === 'in_migration')) : null;
+            // A scoped user confirmation fills only these two absent periods. Source conflicts stay unavailable.
+            if ($confirmedZero && ! $known && ! $entries && ! $ambiguous) $count = 0;
+            if ($confirmedZero && ($pending || ($count !== null && $count > 0))) $ambiguous = true;
             $rows[] = [
                 'month' => $month, 'label' => $date->format('M Y'),
                 'partition' => $month <= self::TRAIN_END ? 'training' : 'test',
-                'count' => $known && ! $pending && ! $ambiguous
-                    ? count(array_filter($entries, fn ($entry) => $entry['type'] === 'in_migration')) : null,
+                'count' => $ambiguous ? null : $count,
+                'count_source' => $confirmedZero && ! $known ? 'user_confirmed_zero' : 'report_history',
                 'confirmed_labels' => count(array_filter($entries, fn ($entry) => $entry['confirmed'] && $entry['type'] === 'in_migration')),
                 'estimated_labels' => count(array_filter($entries, fn ($entry) => $entry['estimated'] && $entry['type'] === 'in_migration')),
                 'pending' => $pending, 'missing' => ! $known, 'ambiguous' => $ambiguous,
             ];
         }
-        $result = $this->evaluate($rows);
+        $result = $this->evaluate(array_values(array_filter($rows, fn ($row) => $row['month'] <= '2021-07')));
+        $result['review'] = app(TinagoHistoryModelReview::class)->evaluate($rows);
+        $result['simulation'] = (new TinagoForecastSimulation)->build(app(GeneratedTinagoReportHistory::class)->reports($barangay));
         // Identity-free result; original report data only contributes to a one-way evidence hash.
         $result['source_sha256'] = hash('sha256', json_encode([$dataset['entries'], $dataset['reports']], JSON_THROW_ON_ERROR));
+        $result['review']['evidence_sha256'] = hash('sha256', json_encode([
+            $result['source_sha256'], $result['review']['protocol'],
+            $result['review']['zero_source'], TinagoHistoryModelReview::CONFIRMED_ZEROS,
+        ], JSON_THROW_ON_ERROR));
         return $result;
     }
 

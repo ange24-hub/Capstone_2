@@ -13,8 +13,8 @@
                 @php($field = $rbiField === 'relationship' ? 'relationship_to_head' : $rbiField)
                 @php($value = old($field, $field === 'birth_date' ? $resident->birth_date?->format('Y-m-d') : ($field === 'remarks' ? App\Support\RegistryRemarks::display($resident->remarks) : $resident->$field)))
                 <div><label for="resident-{{ $field }}">{{ $label }}</label>
-                    @if(in_array($field, ['civil_status','education_level','religion'], true))
-                        <x-rbi-dropdown :field="$field" :name="$field" :id="'resident-'.$field" :value="$value" />
+                    @if(isset(App\Support\RbiFieldOptions::all()[$rbiField]))
+                        <x-rbi-dropdown :field="$rbiField" :name="$field" :id="'resident-'.$field" :value="$value" />
                     @elseif($field === 'sex')
                         <select name="sex" id="resident-sex"><option value="">Not specified</option>@foreach(['Male','Female'] as $sex)<option value="{{ $sex }}" @selected($value === $sex)>{{ $sex }}</option>@endforeach</select>
                     @elseif($field === 'remarks')

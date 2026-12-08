@@ -73,7 +73,7 @@
         @if ($migrationSection === 'trends')
         <div class="analytics-grid migration-analysis">
             <section class="dashboard-card rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" aria-labelledby="barangay-movement-title" id="migration-area-panel">
-                <header class="dashboard-card-header flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4"><div><span class="dashboard-eyebrow text-xs font-semibold uppercase tracking-widest text-blue-700">Area comparison</span><h2 id="barangay-movement-title">Movement by barangay</h2><p>Areas with the most movement appear first.</p></div><span class="count-chip">{{ $barangayStats->count() }} areas</span></header>
+                <header class="dashboard-card-header flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4"><div><h2 id="barangay-movement-title">Movement by barangay</h2><p>Areas with the most movement appear first.</p></div><span class="count-chip">{{ $barangayStats->count() }} areas</span></header>
                 @if ($barangayStats->isEmpty())
                     <div class="dashboard-empty-state rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600"><span class="empty-icon"><x-app-icon name="map" /></span><strong>No movement data</strong><span>Recorded migration events will appear here.</span></div>
                 @else
@@ -93,7 +93,7 @@
             </section>
 
             <section class="dashboard-card rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" aria-labelledby="municipal-trend-title" id="migration-monthly-panel">
-                <header class="dashboard-card-header flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4"><div><span class="dashboard-eyebrow text-xs font-semibold uppercase tracking-widest text-blue-700">Over time</span><h2 id="municipal-trend-title">Monthly trend &middot; {{ $selectedYear }}</h2><p>Actual movement months. Unknown months are gaps; zero requires confirmed complete coverage.</p></div><span class="section-icon"><x-app-icon name="calendar" /></span></header>
+                <header class="dashboard-card-header flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4"><div><h2 id="municipal-trend-title">Monthly trend &middot; {{ $selectedYear }}</h2><p>Actual movement months. Unknown months are gaps; zero requires confirmed complete coverage.</p></div><span class="section-icon"><x-app-icon name="calendar" /></span></header>
                 @php
                     $chartMax = max(4, (int) ceil(max($monthlyTrend->max('in'), $monthlyTrend->max('out')) / 4) * 4);
                     $segments = ['in'=>[], 'out'=>[]];
@@ -139,7 +139,7 @@
 
         @if ($migrationSection === 'events')
         <section class="dashboard-card rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6" aria-labelledby="recent-events-title">
-            <header class="dashboard-card-header flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4"><div><span class="dashboard-eyebrow text-xs font-semibold uppercase tracking-widest text-blue-700">Latest activity</span><h2 id="recent-events-title">Recent movement records</h2><p>The 12 most recent dated arrivals and departures; duplicates appear once.</p></div><span class="count-chip">{{ $records->count() }} shown</span></header>
+            <header class="dashboard-card-header flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4"><div><h2 id="recent-events-title">Recent movement records</h2><p>The 12 most recent dated arrivals and departures; duplicates appear once.</p></div><span class="count-chip">{{ $records->count() }} shown</span></header>
             @if ($records->isEmpty())
                 <div class="dashboard-empty-state rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600"><span class="empty-icon"><x-app-icon name="inbox" /></span><strong>No migration events</strong><span>New records will appear here.</span></div>
             @else

@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Barangay;
+use App\Models\Household;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as ModelCollection;
 use Illuminate\Http\Request;
 
 class GisLayers
@@ -40,6 +42,10 @@ class GisLayers
 
     public function read(string $layer, ?Barangay $scope = null): array
     {
+        if ($layer === 'possible-rbi-matches') {
+            return $this->possibleRbiMatches($scope);
+        }
+
         $data = json_decode(file_get_contents($this->path($layer)), true, 512, JSON_THROW_ON_ERROR);
 
         if (in_array($layer, ['barangay-boundaries', 'building-points'], true)) {
@@ -74,6 +80,69 @@ class GisLayers
         }
 
         return $data;
+    }
+
+    public function possibleRbiMatches(?Barangay $scope, ?Household $target = null, ?int $categoryBarangayId = null): array
+    {
+        $areas = Barangay::query()->when($scope, fn ($query) => $query->whereKey($scope->id))
+            ->get(['id', 'name'])->keyBy(fn ($area) => $this->normalize($area->name));
+        $areasByCode = [];
+        foreach ($this->read('barangay-boundaries', $scope)['features'] as $boundary) {
+            $area = $areas->get($this->normalize($boundary['properties']['Name']));
+            if ($area) {
+                $areasByCode[$boundary['properties']['BARANGAY_C']] = [$area, $boundary['geometry']];
+            }
+        }
+
+        $registry = Household::query()->whereIn('barangay_id', $areas->pluck('id'))
+            ->when($target, fn ($query) => $query->where('household_number', $target->household_number))
+            ->withRegistryName()->get()->groupBy(fn ($row) => $row->barangay_id.'|'.$row->household_number);
+        $source = json_decode(file_get_contents($this->path('building-points')), true, 512, JSON_THROW_ON_ERROR);
+        $sourceKey = static fn ($p) => $p['BARANGAY_C'].'|'.$p['HSN'];
+        // Include out-of-boundary records when checking whether a source number repeats.
+        $sourceCounts = collect($source['features'])->countBy(fn ($point) => $sourceKey($point['properties']));
+        $matches = [];
+        $categoryHouseholds = new ModelCollection();
+        foreach ($source['features'] as $point) {
+            $p = $point['properties'];
+            if (!isset($areasByCode[$p['BARANGAY_C']]) || $p['HSN'] <= 0 || $sourceCounts[$sourceKey($p)] !== 1) {
+                continue;
+            }
+            [$area, $geometry] = $areasByCode[$p['BARANGAY_C']];
+            [$lng, $lat] = $point['geometry']['coordinates'];
+            $group = $registry->get($area->id.'|'.$p['HSN']);
+            if ($group?->count() !== 1) {
+                continue;
+            }
+            $household = $group->first();
+            if (! $target && $household->latitude !== null && $household->longitude !== null
+                && abs((float) $household->latitude) <= 90 && abs((float) $household->longitude) <= 180) {
+                continue;
+            }
+            if ($this->containsGeometry($geometry, $lat, $lng)) {
+                if (! $target && ($categoryBarangayId === null || $area->id === $categoryBarangayId)) {
+                    $categoryHouseholds->put($household->id, $household);
+                }
+                $matches[] = [
+                    'type' => 'Feature',
+                    'geometry' => $point['geometry'],
+                    'properties' => [
+                        'barangay' => $area->name, 'barangay_id' => $area->id, 'hsn' => $p['HSN'],
+                        'household_id' => $household->id, 'household_number' => $household->household_number,
+                        'household_name' => $household->registryMapName(),
+                    ],
+                ];
+            }
+        }
+
+        $categoryHouseholds->load('inhabitants:id,household_id,barangay_id,status,residence_status,birth_date,remarks');
+        $cutoff = today()->subYearsNoOverflow(60)->toDateString();
+        foreach ($matches as &$match) {
+            $household = $categoryHouseholds->get($match['properties']['household_id']);
+            $match['properties']['pin_category'] = $household?->pinCategory($cutoff) ?? 'household';
+        }
+        unset($match);
+        return ['type' => 'FeatureCollection', 'features' => $matches];
     }
 
     private function normalize(string $name): string

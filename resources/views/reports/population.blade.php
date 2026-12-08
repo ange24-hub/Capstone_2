@@ -10,6 +10,7 @@
         <span class="population-live-badge"><span aria-hidden="true"></span>Latest Consolidated records</span>
     </header>
     @include('reports._population-pages')
+    @if(isset($report['excel_template_name']) && !$printMode)<p class="field-help">Excel layout: <strong>{{ $report['excel_template_name'] }}</strong></p>@endif
     <form class="population-controls population-builder-controls" method="GET" action="{{ route('reports.population') }}" aria-label="Choose population report" data-population-report-controls data-current-year="{{ $currentPeriod['report_year'] }}" data-current-semester="{{ $currentPeriod['semester'] }}">
         @unless($isSecretary)<div class="population-control population-control-wide"><label for="report-barangay">Barangay</label><select id="report-barangay" name="barangay_id"><option value="">All barangays</option>@foreach($barangays as $barangay)<option value="{{ $barangay->id }}" @selected($selectedBarangayId === $barangay->id)>{{ $barangay->name }}</option>@endforeach</select></div>@endunless
         <div class="population-control population-control-wide"><label for="report-section">Report type</label><select id="report-section" name="section">

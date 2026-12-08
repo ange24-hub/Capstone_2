@@ -6,6 +6,7 @@ use App\Models\Barangay;
 use App\Models\BarangayRbiUpdate;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -41,7 +42,7 @@ class BarangayRbiUpdateTest extends TestCase
         $this->actingAs($secretary)
             ->get(route('barangay.rbi-updates.index'))
             ->assertOk()
-            ->assertSee('Monthly report')
+            ->assertSee('Monthly RBI form')
             ->assertSee('Add Another Family Form')
             ->assertSee('Add Member to This Family')
             ->assertSee('Monthly Form Certification')
@@ -108,7 +109,7 @@ class BarangayRbiUpdateTest extends TestCase
         $this->actingAs($secretary)
             ->get(route('barangay.rbi-updates.index', ['new' => 1]))
             ->assertOk()
-            ->assertSee('Submission Complete')
+            ->assertSee('report submitted')
             ->assertSee('View Submitted Form')
             ->assertSee('Download Consolidated PDF')
             ->assertSee('Download Excel Copy')
@@ -193,6 +194,130 @@ class BarangayRbiUpdateTest extends TestCase
         $this->assertSame(2, substr_count($documentXml, 'Wenceslao L. Resus'));
     }
 
+    public function test_history_owner_can_edit_and_delete_monthly_forms(): void
+    {
+        $area = Barangay::firstOrFail();
+        $staff = User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $area->id]);
+        $other = User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $area->id]);
+        $history = route('barangay.rbi-updates.history');
+        $this->actingAs($staff);
+        foreach (['2025-08', '2026-08'] as $month) {
+            $data = ['reporting_month' => $month, 'rows' => [['inhabitant_name' => 'Resident Example']]];
+            $this->post(route('barangay.rbi-updates.store'), $data)->assertSessionHasNoErrors();
+            $report = BarangayRbiUpdate::sole();
+            if ($month === '2025-08') {
+                $report->update(['status' => BarangayRbiUpdate::STATUS_ADDED, 'consolidated_at' => now()]);
+            }
+            $edit = route('barangay.rbi-updates.residents', ['edit' => $report->id]);
+            $delete = route('barangay.rbi-updates.destroy', $report);
+            $this->get($history)->assertOk()->assertSee($edit, false)->assertSee($delete, false);
+            $this->get($edit)->assertOk()->assertSee('Resident');
+            $this->put(route('barangay.rbi-updates.update', $report), $data + ['prepared_by' => 'Updated Encoder'])
+                ->assertSessionHasNoErrors();
+            $this->assertSame('Updated Encoder', $report->fresh()->prepared_by);
+            $this->assertSame($report->status, $report->fresh()->status);
+            $registry = \App\Models\NewInhabitant::create(['barangay_id' => $area->id, 'household_number' => '1',
+                'first_name' => 'Resident', 'last_name' => 'Example', 'submitted_rbi_update_id' => $report->id]);
+            $this->actingAs($other)->delete($delete)->assertForbidden();
+            $this->actingAs($staff)->delete($delete)->assertRedirect($history);
+            $this->assertModelMissing($report);
+            $this->assertNull($registry->fresh()->submitted_rbi_update_id);
+            $this->assertDatabaseMissing('barangay_rbi_families', ['barangay_rbi_update_id' => $report->id]);
+        }
+    }
+
+    public function test_barangay_logo_carries_forward_and_each_report_keeps_its_saved_copy(): void
+    {
+        Storage::fake('local');
+        $area = Barangay::where('name', 'Carnaga')->firstOrFail();
+        $staff = User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $area->id]);
+        $this->actingAs($staff);
+        $form = route('barangay.rbi-updates.residents', ['new' => 1]);
+        $store = route('barangay.rbi-updates.store');
+        $draft = ['form_section' => 'monthly', 'no_new_residents' => '1'];
+        $this->post($store, $draft + ['reporting_month' => '2026-07', 'report_logo' => UploadedFile::fake()->image('first.png')])->assertSessionHasNoErrors();
+        $first = BarangayRbiUpdate::sole();
+        $this->assertSame($first->logo_path, $area->fresh()->logo_path);
+        $this->get($form)->assertOk()->assertSee($first->logoDataUri(), false);
+        $this->post($store, $draft + ['reporting_month' => '2026-08'])->assertSessionHasNoErrors();
+        $second = BarangayRbiUpdate::latest('id')->firstOrFail();
+        $this->assertSame($first->logo_path, $second->logo_path);
+        $this->put(route('barangay.rbi-updates.update', $second), $draft + ['reporting_month' => '2026-08',
+            'report_logo' => UploadedFile::fake()->image('second.jpg')])->assertSessionHasNoErrors();
+        $second->refresh();
+        $this->assertNotSame($first->logo_path, $second->logo_path);
+        $this->get($form)->assertOk()->assertSee($second->logoDataUri(), false);
+        $this->post($store, $draft + ['reporting_month' => '2026-09', 'remove_report_logo' => '1'])->assertSessionHasNoErrors();
+        $this->assertNull($area->fresh()->logo_path);
+        $this->get($form)->assertOk()->assertDontSee($second->logoDataUri(), false);
+        $this->assertSame($first->logo_path, $first->fresh()->logo_path);
+        $this->assertSame($second->logo_path, $second->fresh()->logo_path);
+    }
+
+    public function test_report_logo_can_be_replaced_removed_and_exported_left_of_the_heading(): void
+    {
+        Storage::fake('local');
+        $staff = User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => Barangay::firstOrFail()->id]);
+        $this->actingAs($staff)->get(route('barangay.rbi-updates.residents', ['new' => 1]))
+            ->assertOk()->assertSee('name="report_logo"', false);
+        $data = ['reporting_month' => '2026-08', 'rows' => [['inhabitant_name' => 'Example Resident']]];
+        $this->post(route('barangay.rbi-updates.store'), $data + ['report_logo' => UploadedFile::fake()->create('notes.txt')])
+            ->assertSessionHasErrors('report_logo');
+        $this->post(route('barangay.rbi-updates.store'), $data + ['report_logo' => UploadedFile::fake()->image('seal.jpg', 40, 20)])
+            ->assertSessionHasNoErrors();
+        $report = BarangayRbiUpdate::sole();
+        $firstPath = $report->logo_path;
+        $this->put(route('barangay.rbi-updates.update', $report), $data)->assertSessionHasNoErrors();
+        $this->assertSame($firstPath, $report->fresh()->logo_path);
+        $this->put(route('barangay.rbi-updates.update', $report), $data + ['report_logo' => UploadedFile::fake()->image('new.png', 20, 40)])
+            ->assertSessionHasNoErrors();
+        $report->refresh();
+        $this->assertNotSame($firstPath, $report->logo_path);
+        $this->get(route('rbi-updates.show', $report))->assertOk()
+            ->assertSeeInOrder([$report->logoDataUri(), BarangayRbiUpdate::DOCUMENT_TITLE], false)
+            ->assertDontSee('Republic of the Philippines');
+        $pdf = $this->get(route('rbi-updates.export-pdf', $report))->assertOk()->getContent();
+        $this->assertStringContainsString('/Subtype /Image', $pdf);
+        foreach (['word' => 'word/media/rbi-logo.png', 'excel' => 'xl/media/logo.png'] as $format => $image) {
+            $response = $this->get(route('rbi-updates.export-'.$format, $report))->assertOk();
+            $path = tempnam(sys_get_temp_dir(), 'rbi-logo-test');
+            try {
+                file_put_contents($path, $format === 'word' ? $response->streamedContent() : $response->getContent());
+                $zip = new \ZipArchive;
+                $this->assertTrue($zip->open($path));
+                $this->assertSame(Storage::get($report->logo_path), $zip->getFromName($image));
+                $xml = $zip->getFromName($format === 'word' ? 'word/document.xml' : 'xl/worksheets/sheet1.xml');
+                $this->assertStringNotContainsString('Republic of the Philippines', $xml);
+                if ($format === 'word') {
+                    $header = simplexml_load_string($xml);
+                    $this->assertCount(1, $header->xpath('//w:p[w:r/w:drawing]/w:r/w:t[normalize-space(.)="'.BarangayRbiUpdate::DOCUMENT_TITLE.'"]'));
+                    $this->assertCount(1, $header->xpath('//w:drawing'));
+                } else {
+                    $drawing = simplexml_load_string($zip->getFromName('xl/drawings/drawing1.xml'));
+                    $anchors = $drawing->xpath('//xdr:oneCellAnchor/xdr:from/xdr:col');
+                    $this->assertCount(1, $anchors);
+                    $this->assertGreaterThan(0, (int) $anchors[0]);
+                    $this->assertSame('0', (string) $drawing->xpath('//xdr:oneCellAnchor/xdr:from/xdr:row')[0]);
+                    $this->assertStringContainsString('<mergeCell ref="A1:O1"', $xml);
+                    $this->assertMatchesRegularExpression('/<c r="A1"[^>]*><is><t[^>]*> +'.BarangayRbiUpdate::DOCUMENT_TITLE.'<\/t>/', $xml);
+                }
+                $zip->close();
+            } finally {
+                unlink($path);
+            }
+        }
+        $this->get(route('barangay.rbi-updates.residents', ['edit' => $report->id]))
+            ->assertOk()->assertSee('Remove logo')->assertSee($report->logoDataUri(), false);
+        $logo = $report->logoDataUri();
+        $this->put(route('barangay.rbi-updates.update', $report), $data + ['remove_report_logo' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertNull($report->fresh()->logo_path);
+        $this->get(route('rbi-updates.show', $report))->assertOk()
+            ->assertDontSee($logo, false)->assertSee(BarangayRbiUpdate::DOCUMENT_TITLE)->assertDontSee('Republic of the Philippines');
+        $pdf = $this->get(route('rbi-updates.export-pdf', $report))->assertOk()->getContent();
+        $this->assertStringNotContainsString('/Subtype /Image', $pdf);
+    }
+
     public function test_barangay_can_save_multiple_family_forms_in_one_monthly_draft(): void
     {
         $barangay = Barangay::where('name', 'Carnaga')->firstOrFail();
@@ -235,11 +360,11 @@ class BarangayRbiUpdateTest extends TestCase
         $this->actingAs($secretary)
             ->get(route('barangay.rbi-updates.index', ['edit' => $draft->id]))
             ->assertOk()
-            ->assertSee('Continue Monthly Draft')
+            ->assertSee($draft->reporting_month->format('F Y').' · Draft')
             ->assertSee('Dela Cruz Family')
             ->assertSee('Santos Family');
 
-        $this->get(route('barangay.rbi-updates.history'))->assertOk()->assertSee('Monthly RBI Form History');
+        $this->get(route('barangay.rbi-updates.history'))->assertOk()->assertSee('Monthly forms');
     }
 
     public function test_large_family_continues_before_the_next_household_starts(): void
@@ -323,7 +448,7 @@ class BarangayRbiUpdateTest extends TestCase
         $this->actingAs($secretary)
             ->get(route('barangay.rbi-updates.index', ['edit' => $report->id]))
             ->assertOk()
-            ->assertSee('Update Submitted Monthly Form')
+            ->assertSee('August 2026 · Submitted')
             ->assertSee('Ana Dela Cruz')
             ->assertSee('Save Updated Monthly Form');
 
@@ -353,7 +478,7 @@ class BarangayRbiUpdateTest extends TestCase
         $this->actingAs($secretary)
             ->get(route('barangay.rbi-updates.index', ['new' => 1]))
             ->assertOk()
-            ->assertSee('Submission Complete')
+            ->assertSee('report submitted')
             ->assertDontSee('Ana Dela Cruz')
             ->assertDontSee('Juan Santos');
 
@@ -368,8 +493,8 @@ class BarangayRbiUpdateTest extends TestCase
 
         $this->get(route('barangay.rbi-updates.history'))
             ->assertOk()
-            ->assertSee('Monthly RBI Form History')
-            ->assertSee('Update form')
+            ->assertSee('Monthly forms')
+            ->assertSee('Edit form')
             ->assertSee('href="'.route('barangay.rbi-updates.residents', ['edit' => $report->id]).'"', false);
 
         $municipal = User::factory()->create(['role' => User::ROLE_MUNICIPAL_LGU]);

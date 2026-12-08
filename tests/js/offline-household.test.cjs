@@ -11,7 +11,7 @@ function page(syncResult = { success: true, household_id: 42 }, syncStatus = 200
     const saved = [];
     const elements = Object.fromEntries([
         'household_number', 'household_name', 'latitude', 'longitude', 'accuracy',
-        'saveButton', 'saveStatus', 'locationButton', 'locationStatus',
+        'saveButton', 'saveStatus', 'locationButton', 'locationStatus', 'householdDistance',
         'syncButton', 'syncStatus', 'pendingCount', 'pendingList',
         'householdSuggestions', 'registryStatus', 'refreshRegistryButton',
         'clearDeviceButton', 'clearDeviceStatus',
@@ -171,6 +171,21 @@ const catalog = {
         { key: 'resident-1', household_id: 135, household_number: '135', name: 'Eiries Maquilang', search_names: ['Eiries Maquilang', 'Maquilang Eiries'] },
     ],
 };
+
+test('GPS capture compares the saved household pin separately from accuracy and allows corrections', async () => {
+    const record = { ...catalog.records[0], latitude: 10.3455789, longitude: 124.1234567 };
+    const { elements, ready, saved } = page(undefined, undefined, { ...catalog, records: [record] });
+    await ready;
+    elements.locationButton.events.click();
+    elements.household_name.value = record.name;
+    elements.household_name.events.input();
+    assert.match(elements.householdDistance.textContent, /11\.1 m.*Over 3 m/);
+    assert.match(elements.accuracy.value, /8\.50/);
+    await elements.saveButton.events.click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(saved.length, 1);
+    assert.equal(elements.householdDistance.textContent, '');
+});
 
 test('clearing device data removes local names and records after confirmation', async () => {
     const cache = {};

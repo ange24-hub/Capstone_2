@@ -24,8 +24,8 @@ class AssistantHazardSummary
         if (! $user->hasAnyRole([User::ROLE_BARANGAY, User::ROLE_MUNICIPAL_LGU]) || ! $user->isApproved()
             || ($user->hasRole(User::ROLE_BARANGAY) && ! $user->barangay_id)) {
             return $this->answer($ceb
-                ? 'Authorized ug approved barangay o municipal staff lamang ang makasusi sa household hazard records. Kontaka ang imong barangay para sa pag-verify sa inyong lugar. Dili live alert ang supplied map layers.'
-                : 'Only authorized, approved barangay or municipal staff can inspect household hazard records. Contact your barangay to verify your area. The supplied map layers are not live alerts.', 'restricted');
+                ? 'Authorized ug approved barangay o DILG staff lamang ang makasusi sa household hazard records. Kontaka ang imong barangay para sa pag-verify sa inyong lugar. Dili live alert ang supplied map layers.'
+                : 'Only authorized, approved barangay or DILG staff can inspect household hazard records. Contact your barangay to verify your area. The supplied map layers are not live alerts.', 'restricted');
         }
 
         $areas = Barangay::orderBy('name')->get(['id', 'name']);
@@ -131,8 +131,8 @@ class AssistantHazardSummary
         }
         if ($matched > count($rows)) $lines[] = $ceb ? 'Gipakita ang unang 50 ka matching households. Ablihi ang GIS map aron susihon ang uban.' : 'Showing the first 50 matching households. Open the GIS map to inspect the rest.';
         if (! $matched) $lines[] = $ceb ? 'Walay matching household point sa gipiling supplied polygons. Dili kini pamatuod nga luwas ang lugar.' : 'No household points matched the selected supplied polygons. This does not establish that the area is safe.';
-        $lines[] = $ceb ? 'Base sa saved household points ug supplied Tomas Oppus susceptibility layers lamang. Dili kini live alert, forecast o site assessment. Ang walay coordinates o overlap wala makumpirmang luwas. I-verify ang kondisyon ug plano uban sa LGU.'
-            : 'Based only on saved household points and supplied Tomas Oppus susceptibility layers. This is not a live alert, forecast or site assessment. Missing coordinates or no overlap do not confirm safety. Verify site conditions and plans with the LGU.';
+        $lines[] = $ceb ? 'Base sa saved household points ug supplied Tomas Oppus susceptibility layers lamang. Dili kini live alert, forecast o site assessment. Ang walay coordinates o overlap wala makumpirmang luwas. I-verify ang kondisyon ug plano uban sa DILG staff.'
+            : 'Based only on saved household points and supplied Tomas Oppus susceptibility layers. This is not a live alert, forecast or site assessment. Missing coordinates or no overlap do not confirm safety. Verify site conditions and plans with DILG staff.';
         $answer = $this->answer(implode("\n\n", $lines), 'database_summary');
         $answer['facts'] = ['scope' => $scope, 'mapped_households' => $mapped, 'unmapped_households' => $total - $mapped,
             'matching_households' => $matched, 'hazard_counts' => $counts, 'households' => $rows,

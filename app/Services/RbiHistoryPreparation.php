@@ -22,7 +22,7 @@ class RbiHistoryPreparation
         abort_unless($owner->hasRole(User::ROLE_BARANGAY) && $owner->isApproved() && $owner->barangay_id === $area->id, 403);
 
         return DB::transaction(function () use ($area, $owner, $month, $actorId) {
-            Barangay::whereKey($area->id)->lockForUpdate()->firstOrFail();
+            $area = Barangay::whereKey($area->id)->lockForUpdate()->firstOrFail();
             $existing = BarangayRbiUpdate::where('barangay_name', $area->name)->whereDate('reporting_month', $month.'-01')->first();
             if ($existing) {
                 abort_unless($existing->barangay_user_id === $owner->id, 403, 'An existing monthly form belongs to another preparer. Review it with that preparer.');
@@ -32,7 +32,8 @@ class RbiHistoryPreparation
             $records = NewInhabitant::where('barangay_id', $area->id)->whereDate('reporting_month', $month.'-01')->orderBy('source_position')->orderBy('id')->get();
             abort_if($records->isEmpty(), 404);
             $rows = $this->rows($records);
-            $report = BarangayRbiUpdate::create(['barangay_user_id' => $owner->id, 'barangay_name' => $area->name,
+            $report = BarangayRbiUpdate::create(['barangay_user_id' => $owner->id, 'barangay_name' => $area->name, 'logo_path' => $area->logo_path,
+                'rbi_form_version_id' => \App\Models\RbiFormVersion::current()->id,
                 'reporting_month' => $month.'-01', 'household_head' => $rows[0]['household_head'] ?? null, 'rows' => $rows, 'deceased_rows' => [],
                 'status' => BarangayRbiUpdate::STATUS_DRAFT, 'source_file_name' => 'Prepared from existing RBI Report History']);
             RegistryActivity::create(['barangay_id' => $area->id, 'user_id' => $actorId,

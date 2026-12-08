@@ -39,6 +39,7 @@
         @if(session('mapped_household_id'))
             <p role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">{{ session('success') }}</p>
         @endif
+        @error('match')<p role="alert" class="errors">{{ $message }}</p>@enderror
 
         <div class="gis-metrics" aria-label="Map statistics">
             <div class="gis-metric gis-metric-blue">
@@ -95,6 +96,9 @@
                     <div><label for="gis-household-latitude">Latitude</label><input id="gis-household-latitude" name="latitude" type="number" min="-90" max="90" step="0.0000001" value="{{ old('latitude', $editingHousehold?->latitude) }}" placeholder="10.2688410" required>@error('latitude')<p role="alert">{{ $message }}</p>@enderror</div>
                     <div><label for="gis-household-longitude">Longitude</label><input id="gis-household-longitude" name="longitude" type="number" min="-180" max="180" step="0.0000001" value="{{ old('longitude', $editingHousehold?->longitude) }}" placeholder="125.0266880" required>@error('longitude')<p role="alert">{{ $message }}</p>@enderror</div>
                 </div>
+                @if($editingHousehold && $mappedHouseholdIds->has($editingHousehold->id))
+                    <p id="gis-pin-distance" role="status" data-latitude="{{ $editingHousehold->latitude }}" data-longitude="{{ $editingHousehold->longitude }}"></p>
+                @endif
                 <p>Save the household location here, then add its members through the resident registry.</p>
                 <div class="gis-map-actions"><button type="submit">{{ $editingHousehold ? 'Save changes' : 'Save household' }}</button><button type="button" class="secondary-button" id="gis-preview-location">Preview location</button>@if($editingHousehold)<a class="button secondary-button" href="{{ route('spatial.index') }}">Cancel edit</a>@else<button type="button" class="secondary-button" id="gis-cancel-household">Cancel</button>@endif</div>
             </form>
@@ -103,12 +107,33 @@
 
         <section class="gis-map-card" aria-labelledby="gis-map-title">
         <div class="gis-map-toolbar">
-            <div class="gis-map-title"><span class="gis-map-title-icon"><x-app-icon name="map" /></span><div><h2 id="gis-map-title">Interactive map</h2><p>Point to or tap an area to see its barangay. Use the layers button to show hazards.</p></div></div>
+            <div class="gis-map-title"><span class="gis-map-title-icon"><x-app-icon name="map" /></span><div><h2 id="gis-map-title">Interactive map</h2><p><i class="legend-symbol legend-dot legend-rbi-review" aria-hidden="true"></i> Possible RBI matches (<span id="gis-review-count">…</span>). Select a ring to review.</p></div></div>
             <div class="gis-map-actions">
                 <button type="button" class="secondary-button" id="gis-restore-layers"><x-app-icon name="building" />Show buildings &amp; boundaries</button>
                 <button type="button" class="secondary-button" id="gis-fit-area"><x-app-icon name="map" />Fit area</button>
                 <button type="button" id="gis-fit-households" @disabled($markers->isEmpty())><x-app-icon name="location" />Find households</button>
             </div>
+        </div>
+        <div class="gis-resident-search" id="gis-resident-search">
+            <form method="GET" action="{{ route('spatial.index') }}#gis-resident-search">
+                @if($selectedBarangayId)<input type="hidden" name="barangay_id" value="{{ $selectedBarangayId }}">@endif
+                <label for="gis-resident-name">Find a resident’s household</label>
+                <div class="gis-map-actions"><input type="search" id="gis-resident-name" name="resident" placeholder="First name or surname" maxlength="160" value="{{ $residentSearch }}" required><button type="submit">Search</button></div>
+            </form>
+            @if($residentResults)
+                <ul>@forelse($residentResults as $resident)
+                    <li>{{ $resident->fullName() }} · {{ $resident->household->barangay->name }} · Household {{ $resident->household->household_number }}
+                        @if($mappedHouseholdIds->has($resident->household_id))
+                            <button type="button" class="secondary-button" data-zoom-household="{{ $resident->household_id }}" aria-label="Zoom to household {{ $resident->household->household_number }} for {{ $resident->fullName() }}">Zoom to household</button>
+                        @else
+                            <span>No saved location</span>
+                        @endif
+                    </li>
+                @empty
+                    <li>No matching resident in this area.</li>
+                @endforelse</ul>
+                {{ $residentResults->links() }}
+            @endif
         </div>
         <div class="gis-map-canvas">
             <div id="household-map" class="large-map" aria-label="Interactive household distribution map"></div>
@@ -126,7 +151,18 @@
                 <section class="gis-legend-group" aria-labelledby="legend-points">
                     <h2 id="legend-points">Households and buildings</h2>
                     <ul>
-                        <li><i class="legend-symbol legend-dot legend-household" aria-hidden="true"></i><span><strong>Registered household</strong><small>Saved in the RBIM registry</small></span></li>
+                        @php
+                            $pinStyles = [
+                                'household' => ['color' => '#15803d', 'label' => 'Household'],
+                                'senior' => ['color' => '#b45309', 'label' => 'Household with a senior citizen'],
+                                'pwd' => ['color' => '#7e22ce', 'label' => 'Household with a person with disability (PWD)'],
+                                'senior_pwd' => ['color' => '#1d4ed8', 'label' => 'Household with both senior and PWD records'],
+                            ];
+                        @endphp
+                        @foreach($pinStyles as $style)
+                            <li><i class="legend-symbol legend-dot" style="background-color: {{ $style['color'] }}" aria-hidden="true"></i><span>{{ $style['label'] }}</span></li>
+                        @endforeach
+                        <li><i class="legend-symbol legend-dot legend-rbi-review" aria-hidden="true"></i><span><strong>Possible RBI match</strong><small>A colored ring marks a location awaiting verification. A solid dot marks a saved location. At a shared pin, blue means both categories are present across the listed households.</small></span></li>
                         <li><i class="legend-symbol legend-building-polygon legend-building" aria-hidden="true"></i><span><strong>Building polygon</strong><small>Symbol at the source location; not counted as a registered household</small></span></li>
                         <li><i class="legend-symbol legend-building-polygon legend-building" aria-hidden="true"></i><span><strong>Building polygon for review</strong><small>Outside its assigned barangay boundary on this map</small></span></li>
                     </ul>
@@ -154,7 +190,7 @@
                 <strong>Source and limitation</strong>
                 <span>Buildings use rectangular polygon symbols at the supplied locations. Their size and shape do not represent actual building outlines.</span>
                 <span>Map layers come from the supplied Tomas Oppus shapefiles. The CLUP 2022–2031 lists related maps: MP-7 (landslide), MP-8 (flood), and MP-9 (storm surge).</span>
-                <span>Open a registered household point and choose “Check hazard overlays” to compare its coordinates with the supplied flood, landslide, and storm-surge areas. This is a planning reference, not a live alert or site assessment.</span>
+                <span>Choose “Check hazard overlays” on a household pin to see the mapped flood, landslide, and storm-surge areas at that location.</span>
             </div>
         </details>
 
@@ -229,6 +265,6 @@
 @push('scripts')
     <script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
     <script src="{{ asset('js/gis-geometry.js') }}?v={{ filemtime(public_path('js/gis-geometry.js')) }}"></script>
-    <script id="gis-map-config" type="application/json">{!! json_encode(['markers' => $markers, 'layers' => $layerUrls, 'scoped' => $selectedBarangayId !== null, 'focusHouseholdId' => session('mapped_household_id', $editingHousehold?->id), 'writableBarangayName' => $writableBarangayName], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+    <script id="gis-map-config" type="application/json">{!! json_encode(['markers' => $markers, 'pinStyles' => $pinStyles, 'layers' => $layerUrls, 'scoped' => $selectedBarangayId !== null, 'focusHouseholdId' => session('mapped_household_id', $editingHousehold?->id), 'writableBarangayName' => $writableBarangayName, 'writableBarangayId' => $writableBarangayName ? auth()->user()->barangay_id : null, 'membersUrl' => route('spatial.households.members', ['household' => '__HOUSEHOLD__'], false), 'confirmUrl' => route('spatial.households.confirm', ['household' => '__HOUSEHOLD__'], false)], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     <script src="{{ asset('js/gis-map.js') }}?v={{ filemtime(public_path('js/gis-map.js')) }}" defer></script>
 @endpush

@@ -7,9 +7,54 @@ use ZipArchive;
 
 class PopulationSpreadsheet
 {
+    public function download(array $report, string $section, string $title, string $filename)
+    {
+        if (isset($report['excel_template_id'])) {
+            $template = \App\Models\PopulationReportTemplate::where('section', $section)->findOrFail($report['excel_template_id']);
+            return app(PopulationTemplateLayout::class)->download($template, $report, $section, $filename);
+        }
+        return response($this->build($report, $section, $title), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'.xlsx"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function build(array $report, string $section, string $title): string
     {
-        $sheets = $this->sheets($report, $section, $title);
+        return $this->workbookBytes($this->sheets($report, $section, $title), $report);
+    }
+
+    public function templateTable(array $report, string $section): array
+    {
+        $sheets = $this->sheets($report, $section, PopulationSummary::SECTIONS[$section]);
+        $table = reset($sheets);
+        $table['rows'] = array_values(array_diff_key($table['rows'], array_flip($table['groupRows'] ?? [])));
+        return $table;
+    }
+
+    public function blankTemplate(array $rows): string
+    {
+        $formatted = [];
+        $merges = [];
+        $width = max(5, ...array_map('count', $rows));
+        $headingRow = 1;
+        foreach ($rows as $index => $values) {
+            $title = count($values) === 1;
+            if ($title) {
+                $merges[] = 'A'.($index + 1).':'.$this->column($width).($index + 1);
+            }
+            $header = count($values) > 1 && !in_array('', $values, true);
+            if ($header) $headingRow = $index + 1;
+            $formatted[] = ['values' => $values, 'style' => $title ? 1 : ($header ? 11 : 4), 'height' => $title ? 28 : 22];
+        }
+        $sheet = ['monitoring' => true, 'rows' => $formatted, 'merges' => $merges,
+            'headings' => array_fill(0, $width, ''), 'repeatRows' => '!$'.$headingRow.':$'.$headingRow];
+        return $this->workbookBytes(['Population report' => $sheet], []);
+    }
+
+    private function workbookBytes(array $sheets, array $report): string
+    {
         // Keep exports independent of the web server's system temporary directory.
         $directory = storage_path('framework/cache');
         if (! is_dir($directory) || ! is_writable($directory)) {
@@ -35,6 +80,19 @@ class PopulationSpreadsheet
                 $zip->close();
             }
 
+            foreach (array_values($sheets) as $index => $sheet) {
+                if (empty($sheet['pictures'])) continue;
+                if ($zip->open($path) !== true) throw new RuntimeException('Could not add signature images.');
+                try {
+                    $part = 'xl/worksheets/sheet'.($index+1).'.xml';
+                    $xml = new \DOMDocument();
+                    $xml->loadXML($zip->getFromName($part), LIBXML_NONET);
+                    WorksheetSignatures::add($zip, $part, $xml, $sheet['pictures']);
+                    $zip->addFromString($part, $xml->saveXML());
+                } finally {
+                    $zip->close();
+                }
+            }
             $contents = file_get_contents($path);
             if ($contents === false) {
                 throw new RuntimeException('Could not read the population spreadsheet.');
@@ -236,8 +294,14 @@ class PopulationSpreadsheet
             $add(['Current registry as of '.$report['generatedAt']->format('d M Y').'; active registered residents matching Consolidated; transferred and inactive profiles excluded. Semester/year is a report label, not a reconstructed historical population.'],8,30,true);
             $add(['Ages use recorded birth dates. Sector counts use explicit tags only. A dash means not recorded; coverage is not verified complete.'],8,26,true);
         }
-        if (!empty($report['signatures'])) $add(['Data-only export. Signature images are preserved in the signed PDF and submitted report.'],8,22,true);
-        return ['monitoring'=>true,'headings'=>$headings,'rows'=>$rows,'merges'=>$merges];
+        $pictures = [];
+        foreach (['prepared'=>'A','submitted'=>'C'] as $key=>$column) {
+            if (!empty($report['signatures'][$key]['image'])) {
+                $uri = SignatureImage::forReport($report['signatures'][$key]['image']);
+                $pictures[$column.($signatureRow+2)] = base64_decode(substr($uri, 22));
+            }
+        }
+        return ['monitoring'=>true,'headings'=>$headings,'rows'=>$rows,'merges'=>$merges,'pictures'=>$pictures];
     }
 
     private function monitoringXml(array $sheet): string
@@ -245,7 +309,7 @@ class PopulationSpreadsheet
         $rows='';foreach($sheet['rows'] as $index=>$row) $rows.=$this->row($index+1,$row['values'],$row['style'],$row['height']);
         $merges=implode('',array_map(fn($range)=>'<mergeCell ref="'.$range.'"/>',$sheet['merges']));
         return $this->xml('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:E'.count($sheet['rows']).'"/>'
+            .'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'.$this->column(count($sheet['headings'])).count($sheet['rows']).'"/>'
             .'<sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="16"/>'
             .'<cols><col min="1" max="1" width="58" customWidth="1"/><col min="2" max="4" width="10" customWidth="1"/><col min="5" max="5" width="26" customWidth="1"/></cols>'
             .'<sheetData>'.$rows.'</sheetData><mergeCells count="'.count($sheet['merges']).'">'.$merges.'</mergeCells>'
@@ -305,7 +369,7 @@ class PopulationSpreadsheet
             $lastColumn = $this->column(count($sheets[$name]['headings']));
             $monitoring=!empty($sheets[$name]['monitoring']);
             $lastRow = $monitoring ? count($sheets[$name]['rows']) : max(10, count($sheets[$name]['rows']) + 9);
-            $printNames .= '<definedName name="_xlnm.Print_Titles" localSheetId="'.$index.'">'.$quotedName.($monitoring?'!$14:$15':'!$9:$9').'</definedName>'
+            $printNames .= '<definedName name="_xlnm.Print_Titles" localSheetId="'.$index.'">'.$quotedName.($sheets[$name]['repeatRows'] ?? ($monitoring?'!$14:$15':'!$9:$9')).'</definedName>'
                 .'<definedName name="_xlnm.Print_Area" localSheetId="'.$index.'">'.$quotedName.'!$A$1:$'.$lastColumn.'$'.$lastRow.'</definedName>';
         }
 

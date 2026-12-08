@@ -4,6 +4,7 @@
 <section class="population-inbox dashboard-page" aria-labelledby="population-inbox-title">
     <header class="dashboard-page-header">
         <x-workspace-heading icon="document"><span class="dashboard-eyebrow">Municipal report inbox</span><h1 id="population-inbox-title">Population reports</h1><p>Reports received from barangays, organised by reporting year and semester.</p></x-workspace-heading>
+        <a class="button secondary-button" href="{{ route('municipal.population-template.index') }}">Population report settings</a>
         <span class="population-inbox-received"><x-app-icon name="check" /> Submitted reports only</span>
     </header>
     <form method="GET" class="population-inbox-filters" aria-label="Choose submitted reporting period">

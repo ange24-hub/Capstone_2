@@ -18,6 +18,7 @@
                     </div>
                     <div class="rbi-history-card-actions">
                         <a class="rbi-history-view" href="{{ route('rbi-updates.show', $report) }}" aria-label="View {{ $period }} form"><x-app-icon name="document" />View form</a>
+                        @include('rbi-updates._history-edit-delete')
                     </div>
                 </article>
             @endforeach

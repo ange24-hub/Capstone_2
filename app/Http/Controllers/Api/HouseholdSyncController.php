@@ -38,7 +38,10 @@ class HouseholdSyncController extends Controller
                     ]);
                 }
 
-                return $records;
+                return $records->map(fn (array $record) => $record + [
+                    'latitude' => $household->latitude,
+                    'longitude' => $household->longitude,
+                ]);
             })->values();
 
         return response()->json(['barangay_id' => $barangay->id, 'barangay_name' => $barangay->name, 'records' => $records])

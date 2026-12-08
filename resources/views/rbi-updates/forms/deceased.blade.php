@@ -1,7 +1,9 @@
-                <form method="POST" action="{{ $editingReport ? route('barangay.rbi-updates.update', $editingReport) : route('barangay.rbi-updates.store') }}" id="rbi-monthly-form">
+                <form method="POST" enctype="multipart/form-data" action="{{ $editingReport ? route('barangay.rbi-updates.update', $editingReport) : route('barangay.rbi-updates.store') }}" id="rbi-monthly-form">
                     @csrf
+                    <input type="hidden" name="form_version" value="{{ (int) $formVersion->id }}">
                     <input type="hidden" name="form_section" value="deceased">
                     @if ($editingReport) @method('PUT') @endif
+                    @include('rbi-updates.forms._logo')
                     <p class="field-help"><x-required-mark /> Required fields must be filled out.</p>
 
                     <div class="form-grid grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
@@ -10,7 +12,7 @@
                             <label for="reporting_month">For the month of <x-required-mark /></label>
                             <input id="reporting_month" name="reporting_month" type="month" value="{{ old('reporting_month', $defaultReportingMonth) }}" required>
                             @if (request()->boolean('new'))
-                                <small class="field-help">Select the month for the new report. To add entries to an already submitted month, use “Update form” in the history below.</small>
+                                <small class="field-help">Select the month for the new report. To update a saved month, choose “Edit form” in Report History.</small>
                             @endif
                         </div>
                     </div>

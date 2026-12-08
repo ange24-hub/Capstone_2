@@ -97,7 +97,7 @@ class RbiSubpagesTest extends TestCase
         $this->assertSame('Saved Resident', $report->fresh()->rows[0]['inhabitant_name']);
     }
 
-    public function test_resident_navigation_starts_blank_and_only_explicit_edit_loads_saved_names(): void
+    public function test_new_month_keeps_officer_names_and_only_explicit_edit_loads_residents(): void
     {
         $staff = $this->secretary();
         $this->actingAs($staff)->post(route('barangay.rbi-updates.store'), [
@@ -110,17 +110,17 @@ class RbiSubpagesTest extends TestCase
             $response = $this->get(route($routeName))->assertOk()->assertViewHas('draftRbiUpdate', null);
             preg_match('/<form[^>]*id="rbi-monthly-form"[^>]*>(.*?)<\/form>/s', $response->getContent(), $matches);
             $this->assertNotEmpty($matches);
-            foreach (['Saved Family', 'Saved Resident', 'Saved Encoder', 'Saved Secretary', 'Saved Captain'] as $name) {
+            foreach (['Saved Family', 'Saved Resident', 'Saved Encoder'] as $name) {
                 $this->assertStringNotContainsString('value="'.$name.'"', $matches[1]);
             }
-            foreach (['prepared_by', 'certified_by', 'attested_by'] as $field) {
-                $this->assertStringContainsString('name="'.$field.'" type="text" value=""', $matches[1]);
+            foreach (['prepared_by' => '', 'certified_by' => 'Saved Secretary', 'attested_by' => 'Saved Captain'] as $field => $name) {
+                $this->assertStringContainsString('name="'.$field.'" type="text" value="'.$name.'"', $matches[1]);
             }
             $this->assertStringContainsString('name="reporting_month" type="month" value=""', $matches[1]);
         }
         foreach (['residents', 'deceased'] as $section) {
             $response = $this->get(route('barangay.rbi-updates.'.$section, ['edit' => $report->id]))->assertOk();
-            preg_match('/<nav class="rbi-subpages"[^>]*>(.*?)<\/nav>/s', $response->getContent(), $nav);
+            preg_match('/<nav[^>]*aria-label="Report actions"[^>]*>(.*?)<\/nav>/s', $response->getContent(), $nav);
             $this->assertStringContainsString(route('barangay.rbi-updates.residents', ['new' => 1]), $nav[1]);
             $this->assertStringNotContainsString(route('barangay.rbi-updates.residents', ['edit' => $report->id]), $nav[1]);
         }

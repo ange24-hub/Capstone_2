@@ -17,7 +17,7 @@
     .professional-shell #main-content .municipal-directory-page .directory-stat-icon { display:grid !important; place-items:center !important; width:36px !important; height:36px !important; flex:0 0 36px !important; border-radius:10px !important; background:#edf3f9 !important; color:#4a789a !important; }
     .professional-shell #main-content .municipal-directory-page .has-reports .directory-stat-icon { background:#e7f4ee !important; color:#278268 !important; }
     .professional-shell #main-content .municipal-directory-page .needs-report .directory-stat-icon { background:#fff5e2 !important; color:#a77b2a !important; }
-    .professional-shell #main-content .municipal-directory-page .municipal-directory-summary-grid article:last-child .directory-stat-icon { background:#f0edf8 !important; color:#78609e !important; }
+    .professional-shell #main-content .municipal-directory-page .municipal-directory-summary-grid article:last-child .directory-stat-icon { background:#eaf5f3 !important; color:#166d75 !important; }
     .professional-shell #main-content .municipal-directory-page .directory-stat-icon .app-icon { width:18px !important; height:18px !important; }
     .professional-shell #main-content .municipal-directory-page .municipal-directory-summary-grid strong { display:block !important; margin:0 0 4px !important; color:#21465b !important; font-size:26px !important; font-weight:700 !important; line-height:1 !important; }
     .professional-shell #main-content .municipal-directory-page .municipal-directory-summary-grid article > div > span { color:#496578 !important; font-size:13px !important; font-weight:550 !important; letter-spacing:0 !important; text-transform:none !important; }

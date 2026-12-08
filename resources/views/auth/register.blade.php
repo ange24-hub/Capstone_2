@@ -2,24 +2,12 @@
 
 @section('content')
     @php($selectedRole = old('role', App\Models\User::ROLE_RESIDENT))
+    @php($isSecretary = $selectedRole === App\Models\User::ROLE_BARANGAY)
 
-    <section class="registration-page">
-        <div class="registration-layout">
-            <header class="registration-guide" aria-label="Municipal registration information">
-                <span class="seal-crop registration-seal"><img src="{{ asset('images/tomas-oppus-seal.png') }}" alt="Municipality of Tomas Oppus seal"></span>
-                <div class="registration-guide-copy">
-                    <span class="registration-eyebrow">Republic of the Philippines <span aria-hidden="true">·</span> Southern Leyte</span>
-                    <h1>Municipality of Tomas Oppus</h1>
-                    <p>Registry of Barangay Inhabitants Management System</p>
-                </div>
-                <span class="registration-guide-tag">Official account registration</span>
-            </header>
-
-            <div class="registration-card rounded-xl border border-slate-200 bg-white bg-none shadow-sm p-5 sm:p-8">
-                <div class="registration-card-head">
-                    <div class="page-kicker text-xs font-semibold uppercase tracking-widest text-blue-700">Create account</div>
-                    <h2 id="registration-title">Resident registration</h2>
-                    <p id="registration-description">Submit your details for review by your barangay secretary.</p>
+    <section class="portal-access portal-access--register" aria-labelledby="registration-title">
+        <div class="portal-access-form">
+                <div class="portal-access-heading registration-card-head">
+                    <h1 id="registration-title">{{ $isSecretary ? 'Secretary-RBI registration' : 'Resident registration' }}</h1>
                 </div>
 
                 @if ($errors->any())
@@ -37,15 +25,15 @@
                     @csrf
 
                     <fieldset class="account-type-fieldset">
-                        <legend>Who is this account for?</legend>
+                        <legend>Account type</legend>
                         <div class="account-type-grid">
                             @foreach ($roles as $value => $label)
                                 <label class="account-type-option">
                                     <input type="radio" name="role" value="{{ $value }}" @checked($selectedRole === $value) required>
-                                    <span class="account-type-icon" aria-hidden="true">{{ $value === App\Models\User::ROLE_RESIDENT ? 'R' : 'BS' }}</span>
+                                    <span class="account-type-icon" aria-hidden="true"><x-app-icon :name="$value === App\Models\User::ROLE_RESIDENT ? 'users' : 'shield'" /></span>
                                     <span>
-                                        <strong>{{ $label }}</strong>
-                                        <small>{{ $value === App\Models\User::ROLE_RESIDENT ? 'For people living in a Tomas Oppus barangay' : 'For authorized barangay secretaries' }}</small>
+                                        <strong>{{ $value === App\Models\User::ROLE_BARANGAY ? 'Barangay Secretary (RBI)' : $label }}</strong>
+                                        <small>{{ $value === App\Models\User::ROLE_RESIDENT ? 'For people living in a Tomas Oppus barangay' : 'For staff who prepare and submit RBI reports' }}</small>
                                     </span>
                                 </label>
                             @endforeach
@@ -55,13 +43,12 @@
                     <div class="registration-section">
                         <div class="registration-section-head">
                             <span>Personal information</span>
-                            <small>Use your complete and correct identity.</small>
                         </div>
 
                         <div class="registration-fields grid grid-cols-1 gap-5 md:grid-cols-2">
                             <div class="field-group">
                                 <label for="name">Full name</label>
-                                <input id="name" name="name" type="text" value="{{ old('name') }}" autocomplete="name" placeholder="e.g. Maria D. Santos" @error('name') aria-invalid="true" @enderror required autofocus>
+                                <input id="name" name="name" type="text" value="{{ old('name') }}" autocomplete="name" placeholder="e.g. Maria D. Santos" @error('name') aria-invalid="true" @enderror required>
                                 @error('name') <small class="field-error text-sm text-red-700">{{ $message }}</small> @enderror
                             </div>
 
@@ -87,42 +74,33 @@
                         </div>
                     </div>
 
-                    <div class="registration-section secretary-fields" data-secretary-fields>
+                    <div class="registration-section secretary-fields" data-secretary-fields @if(!$isSecretary) hidden @endif>
                         <div class="registration-section-head">
-                            <span>Secretary verification</span>
-                            <small>These details confirm your authorized barangay role.</small>
+                            <span>Secretary-RBI details</span>
                         </div>
 
                         <div class="registration-fields grid grid-cols-1 gap-5 md:grid-cols-2">
                             <div class="field-group">
-                                <label for="user_id">Secretary user ID</label>
-                                <input id="user_id" name="user_id" type="text" value="{{ old('user_id') }}" autocomplete="username" placeholder="e.g. TO-BANDAY-001" @error('user_id') aria-invalid="true" @enderror>
+                                <label for="user_id">Secretary-RBI user ID</label>
+                                <input id="user_id" name="user_id" type="text" value="{{ old('user_id') }}" autocomplete="username" placeholder="e.g. TO-BANDAY-001" @error('user_id') aria-invalid="true" @enderror @disabled(!$isSecretary) @required($isSecretary)>
                                 <small class="field-help">Letters, numbers, dashes, and underscores only.</small>
                                 @error('user_id') <small class="field-error text-sm text-red-700">{{ $message }}</small> @enderror
                             </div>
 
-                            <div class="field-group">
-                                <label for="access_code">LGU access code</label>
-                                <x-password-control field-id="access_code" label="access code">
-                                    <input id="access_code" name="access_code" type="password" autocomplete="off" placeholder="Code issued by Municipal LGU" @error('access_code') aria-invalid="true" @enderror>
-                                </x-password-control>
-                                <small class="field-help">Contact the Municipal LGU if you have not received a code.</small>
-                                @error('access_code') <small class="field-error text-sm text-red-700">{{ $message }}</small> @enderror
-                            </div>
                         </div>
                     </div>
 
                     <div class="registration-section">
                         <div class="registration-section-head">
                             <span>Account security</span>
-                            <small>Use at least 8 characters.</small>
+                            <small id="registration-password-help">Use at least 8 characters.</small>
                         </div>
 
                         <div class="registration-fields grid grid-cols-1 gap-5 md:grid-cols-2">
                             <div class="field-group">
                                 <label for="password">Password</label>
                                 <x-password-control field-id="password">
-                                    <input id="password" name="password" type="password" autocomplete="new-password" @error('password') aria-invalid="true" @enderror required>
+                                    <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="registration-password-help" @error('password') aria-invalid="true" @enderror required>
                                 </x-password-control>
                                 @error('password') <small class="field-error text-sm text-red-700">{{ $message }}</small> @enderror
                             </div>
@@ -136,16 +114,17 @@
                         </div>
                     </div>
 
-                    <div class="registration-approval-note" id="approval-note">
-                        Your barangay secretary will review this resident account before portal access is enabled.
-                    </div>
-
-                    <button class="primary-block registration-submit" id="registration-submit" type="submit">Create Resident Account</button>
+                    <button class="primary-block registration-submit" id="registration-submit" type="submit">{{ $isSecretary ? 'Create Secretary-RBI Account' : 'Create Resident Account' }}</button>
                 </form>
 
                 <p class="form-footer">Already registered? <a href="{{ route('login') }}">Sign in to your account</a></p>
-            </div>
         </div>
+        <aside class="portal-registration-guide" aria-labelledby="registration-guide-title">
+            <span class="portal-guide-icon" aria-hidden="true"><x-app-icon name="shield" /></span>
+            <h2 id="registration-guide-title">Account approval</h2>
+            <p id="approval-note" aria-live="polite">{{ $isSecretary ? 'The Municipal LGU reviews secretary accounts before granting access.' : 'Your barangay secretary reviews your resident account before granting access.' }}</p>
+            <a href="{{ route('home') }}#about">View registration guide <x-app-icon name="arrow-right" /></a>
+        </aside>
     </section>
 @endsection
 
@@ -156,7 +135,6 @@
             const secretaryFields = document.querySelector('[data-secretary-fields]');
             const secretaryInputs = secretaryFields.querySelectorAll('input');
             const title = document.getElementById('registration-title');
-            const description = document.getElementById('registration-description');
             const approvalNote = document.getElementById('approval-note');
             const submit = document.getElementById('registration-submit');
 
@@ -173,14 +151,11 @@
                     input.required = isSecretary;
                 });
 
-                title.textContent = isSecretary ? 'Barangay secretary registration' : 'Resident registration';
-                description.textContent = isSecretary
-                    ? 'Create an official secretary account for Municipal LGU verification.'
-                    : 'Submit your details for review by your barangay secretary.';
+                title.textContent = isSecretary ? 'Secretary-RBI registration' : 'Resident registration';
                 approvalNote.textContent = isSecretary
-                    ? 'The Municipal LGU will review this secretary account before workspace access is enabled.'
-                    : 'Your barangay secretary will review this resident account before portal access is enabled.';
-                submit.textContent = isSecretary ? 'Create Secretary Account' : 'Create Resident Account';
+                    ? 'The Municipal LGU reviews secretary accounts before granting access.'
+                    : 'Your barangay secretary reviews your resident account before granting access.';
+                submit.textContent = isSecretary ? 'Create Secretary-RBI Account' : 'Create Resident Account';
             }
 
             roleInputs.forEach((input) => input.addEventListener('change', updateRegistrationForm));

@@ -26,6 +26,9 @@
     map.getPane('boundaries').style.zIndex = 450;
     map.createPane('buildings');
     map.getPane('buildings').style.zIndex = 460;
+    map.createPane('rbiReview');
+    map.getPane('rbiReview').style.zIndex = 480;
+    const reviewRenderer = L.svg({ pane: 'rbiReview' });
     map.createPane('households');
     map.getPane('households').style.zIndex = 500;
     // SVG paths remain clickable above the boundary canvas without blocking the rest of the map.
@@ -61,16 +64,71 @@
         return button;
     };
     let savedMarker = null;
+    const householdMarkers = new Map();
+    const savedAtLocation = new Map();
+    const locationKey = (latitude, longitude) => `${latitude.toFixed(7)},${longitude.toFixed(7)}`;
+    function markerLink(label, marker, group) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'gis-location-zoom';
+        button.textContent = label;
+        button.addEventListener('click', () => {
+            group.addTo(map);
+            marker.openPopup();
+        });
+        return button;
+    }
+    function addMemberList(content, id, category) {
+        if (!category || category === 'household') return;
+        const heading = document.createElement('strong');
+        heading.textContent = 'Senior and PWD members';
+        const list = document.createElement('ul');
+        list.setAttribute('data-household-members', id);
+        list.setAttribute('aria-live', 'polite');
+        content.append(heading, list);
+    }
+    map.on('popupopen', async ({ popup }) => {
+        const lists = popup.getElement().querySelectorAll('[data-household-members]');
+        if (!lists.length) return;
+        await Promise.all(Array.from(lists, async list => {
+            const message = document.createElement('li');
+            message.textContent = 'Loading names…';
+            list.replaceChildren(message);
+            try {
+                const response = await fetch(config.membersUrl.replace('__HOUSEHOLD__', list.dataset.householdMembers), {
+                    credentials: 'same-origin', headers: { Accept: 'application/json' }
+                });
+                if (!response.ok) throw new Error('Member request failed');
+                const members = await response.json();
+                if (!members.length) {
+                    message.textContent = 'No qualifying members currently recorded.';
+                    return;
+                }
+                list.replaceChildren(...members.map(member => {
+                    const item = document.createElement('li');
+                    const roles = [member.senior && 'Senior', member.pwd && 'PWD'].filter(Boolean);
+                    item.textContent = `${member.name || 'Name not recorded'} — ${roles.join(' · ')}`;
+                    return item;
+                }));
+            } catch {
+                message.textContent = 'Could not load member names. Reopen this pin to retry.';
+            }
+        }));
+        if (popup.isOpen()) popup.update();
+    });
     config.markers.forEach(household => {
+        const pinStyle = config.pinStyles[household.pin_category];
         const name = household.household_name || `Household ${household.household_number}`;
         const label = document.createElement('span');
-        label.textContent = name;
+        label.textContent = `${name} · ${pinStyle.label}`;
         const content = popup(name, [
             ['Household number', household.household_number],
+            ['Pin', pinStyle.label],
             ['Barangay', household.barangay], ['Address', household.address],
             ['Registered population', household.population],
             ['Residents (up to 6)', household.residents.join(', ') || 'None recorded']
         ]);
+        addMemberList(content, household.id, household.pin_category);
         if (household.edit_url) {
             const edit = document.createElement('a');
             edit.href = household.edit_url;
@@ -78,47 +136,65 @@
             content.append(edit);
         }
         content.append(locationZoomButton(household.latitude, household.longitude, 'Zoom to household'));
-        const hazardButton = document.createElement('button');
-        hazardButton.type = 'button';
-        hazardButton.className = 'gis-hazard-check';
-        hazardButton.textContent = 'Check hazard overlays';
-        const hazardResult = document.createElement('div');
-        hazardResult.className = 'gis-hazard-result';
-        hazardResult.setAttribute('role', 'status');
-        hazardButton.addEventListener('click', event => {
-            event.stopPropagation();
-            inspectHazards(household, hazardButton, hazardResult);
-        });
-        content.append(hazardButton, hazardResult);
+        appendHazardCheck(content, [household.longitude, household.latitude]);
         const marker = L.circleMarker([household.latitude, household.longitude], {
             pane: 'households', renderer: householdRenderer, bubblingMouseEvents: false,
-            radius: 5, color: '#fff', weight: 1.5, fillColor: '#2563eb', fillOpacity: 1
+            radius: 6, color: '#fff', weight: 1.5, fillColor: pinStyle.color, fillOpacity: 1
         }).bindTooltip(label).bindPopup(content, {
             className: 'gis-household-popup', minWidth: 200, maxWidth: 280, maxHeight: 300
         }).addTo(households);
+        const key = locationKey(household.latitude, household.longitude);
+        if (!savedAtLocation.has(key)) savedAtLocation.set(key, []);
+        const sameLocation = savedAtLocation.get(key);
+        for (const other of sameLocation) {
+            content.append(markerLink(`Household ${other.number} at this pin`, other.marker, households));
+            other.content.append(markerLink(`Household ${household.household_number} at this pin`, marker, households));
+        }
+        sameLocation.push({ number: household.household_number, marker, content });
+        householdMarkers.set(String(household.id), marker);
         if (Number(config.focusHouseholdId) === household.id) savedMarker = marker;
     });
     if (savedMarker) {
         map.setView(savedMarker.getLatLng(), 17);
         savedMarker.openPopup();
     }
+    document.getElementById('gis-resident-search').addEventListener('click', event => {
+        const button = event.target.closest('[data-zoom-household]');
+        if (!button) return;
+        const marker = householdMarkers.get(button.dataset.zoomHousehold);
+        if (!marker) return;
+        savedMarker = marker;
+        households.addTo(map);
+        map.setView(marker.getLatLng(), locationZoom, { animate: false });
+        marker.openPopup();
+        map.getContainer().scrollIntoView({ block: 'center' });
+    });
 
     const formPanel = document.getElementById('gis-household-form-panel');
     const latitudeInput = document.getElementById('gis-household-latitude');
     const longitudeInput = document.getElementById('gis-household-longitude');
+    const distanceStatus = document.getElementById('gis-pin-distance');
     let previewMarker = null;
     function previewLocation(focus = false) {
         if (!latitudeInput.value || !longitudeInput.value || !latitudeInput.validity.valid || !longitudeInput.validity.valid) {
+            if (distanceStatus) distanceStatus.textContent = '';
             if (previewMarker) map.removeLayer(previewMarker);
             return;
         }
         const position = [Number(latitudeInput.value), Number(longitudeInput.value)];
+        if (distanceStatus) {
+            const previous = [Number(distanceStatus.dataset.latitude), Number(distanceStatus.dataset.longitude)];
+            const meters = map.distance(previous, position);
+            distanceStatus.textContent = `Distance from the saved pin: ${meters.toFixed(1)} m.`
+                + (meters > 3 ? ' Over 3 m away. Check the household location before saving.' : '');
+        }
         if (!previewMarker) {
             previewMarker = L.marker(position, { draggable: true }).bindTooltip('Selected household location');
             previewMarker.on('dragend', () => {
                 const point = previewMarker.getLatLng();
                 latitudeInput.value = point.lat.toFixed(7);
                 longitudeInput.value = point.lng.toFixed(7);
+                previewLocation();
             });
         }
         previewMarker.setLatLng(position).addTo(map);
@@ -150,6 +226,7 @@
         { key: 'municipal-boundary', name: 'Municipal boundary', visible: true },
         { key: 'barangay-boundaries', name: 'Barangay boundaries', visible: true },
         { key: 'building-points', name: 'Building polygons (symbols)', visible: true },
+        { key: 'possible-rbi-matches', name: 'Possible RBI matches', visible: true },
         { key: 'flood', name: 'Flood susceptibility' },
         { key: 'landslide', name: 'Landslide susceptibility' },
         { key: 'storm-surge', name: 'Storm surge susceptibility' }
@@ -292,10 +369,23 @@
         if (['LF', 'LL'].includes(value) || value.includes('LOW')) return { color: '#1f78b4', label: 'Low' };
         return { color: '#64748b', label: 'Unclassified' };
     };
-    async function inspectHazards(household, button, result) {
+    function appendHazardCheck(content, point) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'gis-hazard-check';
+        button.textContent = 'Check hazard overlays';
+        const result = document.createElement('div');
+        result.className = 'gis-hazard-result';
+        result.setAttribute('role', 'status');
+        button.addEventListener('click', event => {
+            event.stopPropagation();
+            return inspectHazards(point, button, result);
+        });
+        content.append(button, result);
+    }
+    async function inspectHazards(point, button, result) {
         button.disabled = true;
         result.textContent = 'Checking supplied map areas...';
-        const point = [Number(household.longitude), Number(household.latitude)];
         const hazards = descriptors.filter(descriptor => ['flood', 'landslide', 'storm-surge'].includes(descriptor.key));
         const checks = await Promise.allSettled(hazards.map(async descriptor => {
             const data = await fetchLayerData(descriptor);
@@ -333,8 +423,84 @@
             layer.setLatLngs(buildingCorners(L.latLng(latitude, longitude)));
         }));
     });
+    function confirmForm(properties, latitude, longitude) {
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = config.confirmUrl.replace('__HOUSEHOLD__', properties.household_id);
+        const fields = {
+            _token: document.querySelector('meta[name="csrf-token"]').content,
+            hsn: properties.hsn, latitude: latitude.toFixed(7), longitude: longitude.toFixed(7)
+        };
+        for (const [name, value] of Object.entries(fields)) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.append(input);
+        }
+        const button = document.createElement('button');
+        button.type = 'submit';
+        button.className = 'gis-confirm-location';
+        button.textContent = 'Confirm location';
+        button.setAttribute('aria-label', `Confirm location for ${properties.household_name}, household ${properties.household_number}`);
+        form.append(button);
+        return form;
+    }
+    function makeReviewPins(features, group) {
+        const locations = new Map();
+        for (const feature of features) {
+            const key = feature.geometry.coordinates.join(',');
+            if (!locations.has(key)) locations.set(key, []);
+            locations.get(key).push(feature);
+        }
+        const pins = L.featureGroup();
+        for (const matches of locations.values()) {
+            const [longitude, latitude] = matches[0].geometry.coordinates;
+            const categories = new Set(matches.map(({ properties }) => properties.pin_category));
+            const both = categories.has('senior_pwd') || (categories.has('senior') && categories.has('pwd'));
+            const category = both ? 'senior_pwd' : categories.has('senior') ? 'senior' : categories.has('pwd') ? 'pwd' : 'household';
+            const marker = L.circleMarker([latitude, longitude], {
+                pane: 'rbiReview', renderer: reviewRenderer, bubblingMouseEvents: false,
+                radius: 5, color: config.pinStyles[category].color, weight: 2.5, fillColor: '#fff', fillOpacity: 1
+            });
+            let reviewContent;
+            marker.bindPopup(() => {
+                if (reviewContent) return reviewContent;
+                const content = popup(matches.length === 1 ? 'Possible RBI match' : 'Possible RBI matches at this pin', [
+                    ['Coordinates', `${latitude.toFixed(7)}, ${longitude.toFixed(7)}`]
+                ]);
+                for (const { properties } of matches) {
+                    const name = document.createElement('strong');
+                    name.textContent = properties.household_name;
+                    const number = document.createElement('div');
+                    number.textContent = `${properties.barangay}: GIS HSN ${properties.hsn} · RBI household ${properties.household_number}`;
+                    content.append(name, number);
+                    if (properties.pin_category && properties.pin_category !== 'household') {
+                        const classification = document.createElement('div');
+                        classification.textContent = config.pinStyles[properties.pin_category].label;
+                        content.append(classification);
+                    }
+                    addMemberList(content, properties.household_id, properties.pin_category);
+                    if (config.writableBarangayId === null || properties.barangay_id === config.writableBarangayId) {
+                        content.append(confirmForm(properties, latitude, longitude));
+                    }
+                }
+                content.append(locationZoomButton(latitude, longitude, 'Zoom to pin'));
+                appendHazardCheck(content, [longitude, latitude]);
+                reviewContent = content;
+                return content;
+            }, { className: 'gis-household-popup', maxHeight: 300, minWidth: 200 });
+            pins.addLayer(marker);
+            for (const saved of savedAtLocation.get(locationKey(latitude, longitude)) || []) {
+                saved.content.append(markerLink('Review remaining matches at this pin', marker, group));
+            }
+        }
+        document.getElementById('gis-review-count').textContent = features.length.toLocaleString();
+        return pins;
+    }
     function makeLayer(data, descriptor) {
         const key = descriptor.key;
+        if (key === 'possible-rbi-matches') return makeReviewPins(data.features, descriptor.group);
         const boundary = key.endsWith('boundary') || key === 'barangay-boundaries';
         const building = key === 'building-points';
         return L.geoJSON(data, {
