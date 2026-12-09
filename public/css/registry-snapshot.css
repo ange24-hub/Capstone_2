@@ -40,7 +40,8 @@
 }
 @page { size: legal landscape; margin: 9mm; }
 @media print {
-    .snapshot-preview { margin: 0; padding: 0; background: white; }
+    .snapshot-preview { margin: 0; padding: 0; background: transparent; }
+    .registry-snapshot .snapshot-sheet, .registry-snapshot .snapshot-sheet * { background: transparent !important; color: #111 !important; box-shadow: none !important; }
     .snapshot-tools, .snapshot-table-heading small { display: none !important; }
     .snapshot-sheet { overflow: visible; border: 0; }
     .snapshot-heading { flex-direction: row-reverse; align-items: center; justify-content: space-between; padding: 0 0 8pt; background: white; }
@@ -56,6 +57,6 @@
     .snapshot-scroll table { table-layout: fixed; min-width: 0; width: 100%; border-collapse: collapse; }
     .snapshot-scroll thead { display: table-header-group; }
     .snapshot-scroll tr { break-inside: avoid; }
-    .snapshot-scroll td, .snapshot-scroll thead th { position: static; font: 7pt/1.24 Arial, sans-serif; padding: 3pt 2pt; border: .45pt solid #9aada3; overflow-wrap: anywhere; }
+    .snapshot-scroll td, .snapshot-scroll thead th { position: static; font: 7pt/1.24 Arial, sans-serif; padding: 3pt 2pt; border: .45pt solid #999; overflow-wrap: anywhere; }
     .snapshot-scroll thead th { font-weight: bold; }
 }

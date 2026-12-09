@@ -18,7 +18,11 @@ class RegistrySnapshotWord
         $body .= $this->paragraph($submission->reference().' · '.number_format($submission->record_count).' residents · As of '.$submission->as_of->timezone('Asia/Manila')->format('M j, Y g:i A'), 18);
         $body .= $this->paragraph('Submitted by '.($submission->submitter?->name ?? 'Account unavailable').' · '.$submission->submitted_at->timezone('Asia/Manila')->format('M j, Y g:i A'), 18);
         $grid = implode('', array_map(fn ($w) => '<w:gridCol w:w="'.$w.'"/>', self::WIDTHS));
-        $body .= '<w:tbl><w:tblPr><w:tblW w:w="'.array_sum(self::WIDTHS).'" w:type="dxa"/><w:tblBorders><w:insideH w:val="single" w:sz="4" w:color="D6E2DC"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'.$grid.'</w:tblGrid>';
+        $borders = '';
+        foreach (['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as $edge) {
+            $borders .= '<w:'.$edge.' w:val="single" w:sz="4" w:color="999999"/>';
+        }
+        $body .= '<w:tbl><w:tblPr><w:tblW w:w="'.array_sum(self::WIDTHS).'" w:type="dxa"/><w:tblBorders>'.$borders.'</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'.$grid.'</w:tblGrid>';
         $body .= $this->tableRow(array_values(RegistryReportSubmission::COLUMNS), true);
         foreach ($submission->snapshot ?? [] as $row) {
             $body .= $this->tableRow(RegistryReportSubmission::displayRow($row));
@@ -50,8 +54,7 @@ class RegistrySnapshotWord
     {
         $xml = $header ? '<w:tr><w:trPr><w:tblHeader/></w:trPr>' : '<w:tr>';
         foreach ($cells as $index => $cell) {
-            $xml .= '<w:tc><w:tcPr><w:tcW w:w="'.self::WIDTHS[$index].'" w:type="dxa"/>'
-                .($header ? '<w:shd w:val="clear" w:fill="E1EEE7"/>' : '').'</w:tcPr>'
+            $xml .= '<w:tc><w:tcPr><w:tcW w:w="'.self::WIDTHS[$index].'" w:type="dxa"/></w:tcPr>'
                 .$this->paragraph((string) $cell, 14, $header).'</w:tc>';
         }
         return $xml.'</w:tr>';
