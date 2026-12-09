@@ -58,7 +58,16 @@
                         </div>
                         <div class="field-group">
                             <label for="purpose">Purpose</label>
-                            <textarea id="purpose" name="purpose" maxlength="255" placeholder="Example: Employment requirement" required>{{ old('purpose') }}</textarea>
+                            <input type="text" id="purpose" name="purpose" list="document-purposes" maxlength="255"
+                                value="{{ old('purpose') }}" placeholder="Choose a purpose or type your own" required>
+                            <datalist id="document-purposes">
+                                <option value="Employment requirement"></option>
+                                <option value="School enrollment"></option>
+                                <option value="Scholarship application"></option>
+                                <option value="Medical assistance"></option>
+                                <option value="Proof of residency"></option>
+                                <option value="Business permit application"></option>
+                            </datalist>
                         </div>
                         <div class="form-actions flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5"><button type="submit">Submit request <x-app-icon name="arrow-right" /></button></div>
                     </form>
