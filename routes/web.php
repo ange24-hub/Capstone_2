@@ -157,6 +157,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('role:'.User::ROLE_BARANGAY)
         ->name('barangay.document-requests.index');
 
+    Route::get('/barangay/document-requests/history', [DashboardController::class, 'barangay'])
+        ->middleware('role:'.User::ROLE_BARANGAY)
+        ->name('barangay.document-requests.history');
+
     Route::get('/barangay/rbi-updates', [DashboardController::class, 'barangay'])
         ->middleware('role:'.User::ROLE_BARANGAY)
         ->name('barangay.rbi-updates.index');

@@ -185,8 +185,11 @@ class DashboardController extends Controller
         $pendingDocuments = $barangay
             ? (clone $documentRequestQuery)->where('status', DocumentRequest::STATUS_PENDING)->count()
             : 0;
+        $showRequestHistory = $request->routeIs('barangay.document-requests.history');
         $barangayDocumentRequests = $barangay
             ? $documentRequestQuery->with(['user', 'barangay'])
+                ->where('status', $showRequestHistory ? '=' : '!=', DocumentRequest::STATUS_COMPLETED)
+                ->when($showRequestHistory, fn ($query) => $query->orderByDesc('processed_at'))
                 ->latest()->orderByDesc('id')
                 ->paginate(5, ['*'], 'document_page')
                 ->withQueryString()->fragment('document-requests')
@@ -294,6 +297,7 @@ class DashboardController extends Controller
             'residentApprovalRequests' => $residentApprovalRequests,
             'residentRbiChecks' => $residentRbiChecks,
             'barangayDocumentRequests' => $barangayDocumentRequests,
+            'showRequestHistory' => $showRequestHistory,
             'pendingDocuments' => $pendingDocuments,
             'documentRequestStatuses' => DocumentRequest::statusLabels(),
             'rbiSection' => $request->routeIs('barangay.rbi-updates.history') ? 'history' : ($request->routeIs('barangay.rbi-updates.deceased') ? 'deceased' : 'residents'),
@@ -303,7 +307,7 @@ class DashboardController extends Controller
             'rbiHouseholds' => $rbiHouseholds,
             'workspacePage' => match (true) {
                 $request->routeIs('barangay.resident-approvals.index') => 'approvals',
-                $request->routeIs('barangay.document-requests.index') => 'documents',
+                $request->routeIs('barangay.document-requests.*') => 'documents',
                 default => 'overview',
             },
         ]);

@@ -3,7 +3,7 @@
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/barangay-dashboard.css') }}?v={{ filemtime(public_path('css/barangay-dashboard.css')) }}" media="screen">
     <link rel="stylesheet" href="{{ asset('css/dashboard-polish.css') }}?v={{ filemtime(public_path('css/dashboard-polish.css')) }}" media="screen">
-    @if(request()->routeIs('barangay.resident-approvals.index', 'barangay.document-requests.index'))
+    @if(request()->routeIs('barangay.resident-approvals.index', 'barangay.document-requests.*'))
         <link rel="stylesheet" href="{{ asset('css/barangay-service-colors.css') }}?v={{ filemtime(public_path('css/barangay-service-colors.css')) }}" media="screen">
     @endif
 @endpush
@@ -96,18 +96,23 @@
                     @if (($workspacePage ?? 'overview') === 'documents')
                     <section id="document-requests" class="government-content-card workspace-documents-panel rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 overflow-hidden" aria-labelledby="document-requests-title">
                         <header class="government-card-header">
-                            <div><h2 id="document-requests-title">Requests to process</h2></div>
-                            <span class="government-count-badge {{ $pendingDocuments === 0 ? 'is-clear' : 'is-pending' }}">{{ $pendingDocuments }} pending</span>
+                            <h2 id="document-requests-title">{{ $showRequestHistory ? 'History of requests' : 'Requests to process' }}</h2>
+                            @if ($showRequestHistory)
+                                <a href="{{ route('barangay.document-requests.index') }}">Back to requests to process</a>
+                            @else
+                                <span class="government-count-badge {{ $pendingDocuments === 0 ? 'is-clear' : 'is-pending' }}">{{ $pendingDocuments }} pending</span>
+                                <a href="{{ route('barangay.document-requests.history') }}">History of requests</a>
+                            @endif
                         </header>
                         @if ($barangayDocumentRequests->total() === 0)
-                            <div class="government-empty-state rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-600"><span class="empty-state-mark" aria-hidden="true">&#10003;</span><div><strong>No document requests received</strong><span>Resident requests assigned to this barangay will appear here.</span></div></div>
+                            <div class="government-empty-state rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-600"><span class="empty-state-mark" aria-hidden="true">&#10003;</span><div><strong>{{ $showRequestHistory ? 'No completed requests yet' : 'No requests to process' }}</strong></div></div>
                         @elseif ($barangayDocumentRequests->isEmpty())
                             <div class="government-empty-state"><div><strong>No requests on this page</strong><a href="{{ $barangayDocumentRequests->url(1) }}">Return to the first page</a></div></div>
                         @else
                             <p class="document-list-summary">Showing <strong>{{ $barangayDocumentRequests->firstItem() }}&ndash;{{ $barangayDocumentRequests->lastItem() }}</strong> of <strong>{{ $barangayDocumentRequests->total() }}</strong> requests</p>
                             <div class="table-wrap government-table-wrap w-full overflow-x-auto rounded-xl border border-slate-200">
                                 <table class="government-data-table">
-                                    <thead><tr><th scope="col">Reference</th><th scope="col">Resident</th><th scope="col">Document and Purpose</th><th scope="col">Payment</th><th scope="col">Status</th><th scope="col">Process Request</th></tr></thead>
+                                    <thead><tr><th scope="col">Reference</th><th scope="col">Resident</th><th scope="col">Document and Purpose</th><th scope="col">Payment</th><th scope="col">Status</th><th scope="col">{{ $showRequestHistory ? 'Completion details' : 'Process Request' }}</th></tr></thead>
                                     <tbody>@foreach ($barangayDocumentRequests as $documentRequest)
                                         <tr>
                                             <td><strong>{{ $documentRequest->reference_number }}</strong><small>{{ $documentRequest->created_at->format('M d, Y') }}</small></td>
@@ -144,7 +149,7 @@
                                                         <a href="{{ route('document-payments.proof', $documentRequest) }}" target="_blank" rel="noopener">Open receipt proof</a>
                                                         <a href="{{ route('document-payments.proof', [$documentRequest, 'download' => 1]) }}">Download receipt proof</a>
                                                     @endif
-                                                    @if ($documentRequest->payment_status === App\Models\DocumentRequest::PAYMENT_PENDING)
+                                                    @if (! $showRequestHistory && $documentRequest->payment_status === App\Models\DocumentRequest::PAYMENT_PENDING)
                                                         <small>Match the reference, amount, and time in the official GCash for Business portal before verifying.</small>
                                                         <form class="payment-verification-form" method="POST" action="{{ route('barangay.document-payments.verify', $documentRequest) }}">
                                                             @csrf
@@ -163,12 +168,19 @@
                                                 @endif
                                             </td>
                                             <td><x-status-badge :status="$documentRequest->status" class="request-status request-status-{{ $documentRequest->status }}">{{ $documentRequest->statusLabel() }}</x-status-badge></td>
+                                            @if ($showRequestHistory)
+                                                <td>
+                                                    @if ($documentRequest->processed_at)<strong>{{ $documentRequest->processed_at->format('M d, Y h:i A') }}</strong>@endif
+                                                    <small>{{ $documentRequest->remarks }}</small>
+                                                </td>
+                                            @else
                                             <td><form class="request-status-form" method="POST" action="{{ route('barangay.document-requests.update', $documentRequest) }}">@csrf @method('PUT')
                                                 <label for="request-status-{{ $documentRequest->id }}">Request status</label>
                                                 <select id="request-status-{{ $documentRequest->id }}" name="status" aria-label="Status for {{ $documentRequest->reference_number }}" required>@foreach ($documentRequestStatuses as $value => $label)<option value="{{ $value }}" @selected($documentRequest->status === $value)>{{ $label }}</option>@endforeach</select>
                                                 <label for="request-remarks-{{ $documentRequest->id }}">Remarks</label>
                                                 <input id="request-remarks-{{ $documentRequest->id }}" name="remarks" type="text" maxlength="1000" value="{{ $documentRequest->remarks }}" placeholder="Add remarks" aria-label="Remarks for {{ $documentRequest->reference_number }}"><button type="submit">Save Update</button>
                                             </form></td>
+                                            @endif
                                         </tr>
                                     @endforeach</tbody>
                                 </table>

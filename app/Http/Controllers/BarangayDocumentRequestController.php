@@ -40,7 +40,10 @@ class BarangayDocumentRequestController extends Controller
                 'processed_at' => now(),
             ]);
 
-            return back()->with('status', 'Document request '.$documentRequest->reference_number.' was updated to '.$documentRequest->statusLabel().'.');
+            $redirect = $documentRequest->status === DocumentRequest::STATUS_COMPLETED
+                ? redirect()->route('barangay.document-requests.history')
+                : back();
+            return $redirect->with('status', 'Document request '.$documentRequest->reference_number.' was updated to '.$documentRequest->statusLabel().'.');
         });
     }
 }
