@@ -7,6 +7,7 @@ use App\Models\BarangayRbiUpdate;
 use App\Models\DocumentRequest;
 use App\Models\Household;
 use App\Models\MigrationRecord;
+use App\Models\SecretaryAccessRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -130,6 +131,9 @@ class DashboardController extends Controller
             'rbiUpdates' => $rbiUpdates,
             'barangays' => $barangays,
             'secretaryApprovalRequests' => $secretaryApprovalRequests,
+            'secretaryAccessRequests' => SecretaryAccessRequest::storageReady()
+                ? SecretaryAccessRequest::with(['user', 'barangay'])->oldest()->get()
+                : collect(),
             'analyticsSummary' => $analyticsSummary,
         ]);
     }

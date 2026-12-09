@@ -29,7 +29,7 @@
             <x-summary-card label="Registered residents" :value="number_format($barangays->sum('inhabitants_count'))" icon="users" tone="primary" />
             <x-summary-card label="Registered households" :value="number_format($barangays->sum('households_count'))" detail="Households with recorded numbers" icon="home" tone="success" />
             <x-summary-card label="RBI reports received" :value="number_format($rbiUpdates->count())" icon="form" tone="info" />
-            <x-summary-card label="Pending approvals" :value="number_format($secretaryApprovalRequests->count())" detail="Secretary accounts to review" icon="shield" :tone="$secretaryApprovalRequests->isEmpty() ? 'neutral' : 'warning'" />
+            <x-summary-card label="Pending approvals" :value="number_format($secretaryApprovalRequests->count() + $secretaryAccessRequests->count())" detail="Secretary requests to review" icon="shield" :tone="$secretaryApprovalRequests->isEmpty() && $secretaryAccessRequests->isEmpty() ? 'neutral' : 'warning'" />
             <x-summary-card label="Six-month net migration" :value="($analyticsSummary['net_migration_6m'] >= 0 ? '+' : '').number_format($analyticsSummary['net_migration_6m'])" :detail="$analyticsSummary['migration_in_6m'].' in · '.$analyticsSummary['migration_out_6m'].' out'" icon="trend" />
             <x-summary-card label="Priority areas" :value="number_format($analyticsSummary['high_movement_count'])" detail="High-movement barangays" icon="map" :tone="$analyticsSummary['high_movement_count'] > 0 ? 'warning' : 'neutral'" />
         </section>
@@ -42,10 +42,13 @@
                     <h2 class="section-title text-lg font-semibold text-slate-900">Secretary approvals</h2>
                     <p>Verify the assigned barangay before approval.</p>
                 </div>
-                <x-status-badge status="pending">{{ $secretaryApprovalRequests->count() }} pending</x-status-badge>
+                <x-status-badge status="pending">{{ $secretaryApprovalRequests->count() + $secretaryAccessRequests->count() }} pending</x-status-badge>
             </div>
 
-            @if ($secretaryApprovalRequests->isEmpty())
+            @if ($secretaryAccessRequests->isNotEmpty())
+                <a class="dashboard-more-link" href="{{ route('municipal.approvals.index') }}#existing-accounts">Review existing-account requests ({{ $secretaryAccessRequests->count() }}) <x-app-icon name="arrow-right" /></a>
+            @endif
+            @if ($secretaryApprovalRequests->isEmpty() && $secretaryAccessRequests->isEmpty())
                 <div class="dashboard-empty-state compact rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600">
                     <span class="municipal-empty-icon"><x-app-icon name="check" /></span>
                     <strong>No secretary accounts awaiting approval</strong>

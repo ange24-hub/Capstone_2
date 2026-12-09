@@ -10,13 +10,37 @@
 
         @if (session('status'))<div class="success rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900" role="status">{{ session('status') }}</div>@endif
 
+        @if ($secretaryAccessRequests->isNotEmpty())
+            <section id="existing-accounts" class="workflow-card focus-workspace-card rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+                <div class="workflow-head">
+                    <div><h2 class="section-title">Existing-account requests</h2><p>Verify the requester’s identity before approving. Approval gives the requested login access to the original account and its records.</p></div>
+                    <x-status-badge status="pending">{{ $secretaryAccessRequests->count() }} pending</x-status-badge>
+                </div>
+                <div class="municipal-approval-list">
+                    @foreach ($secretaryAccessRequests as $access)
+                        <article class="municipal-approval-item rounded-xl border border-slate-200 p-5">
+                            <div class="approval-details">
+                                <div><span>Original account</span><strong>{{ $access->user->name }}</strong><span>{{ $access->user->email }} · {{ $access->user->staff_id }}</span></div>
+                                <div><span>Requested login</span><strong>{{ $access->name }}</strong><span>{{ $access->email }} · {{ $access->staff_id }}</span></div>
+                                <div><span>Barangay</span><strong>{{ $access->barangay->name }}</strong></div>
+                            </div>
+                            <div class="approval-actions flex flex-wrap items-center gap-2">
+                                <form method="POST" action="{{ route('municipal.secretary-access.approve', $access) }}">@csrf<button type="submit">Approve access</button></form>
+                                <form method="POST" action="{{ route('municipal.secretary-access.reject', $access) }}">@csrf<button type="submit" class="danger-button">Reject request</button></form>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         <section class="workflow-card focus-workspace-card rounded-xl border border-slate-200 bg-white bg-none shadow-sm min-w-0 p-5 sm:p-6">
             <div class="workflow-head flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
                 <div><h2 class="section-title text-lg font-semibold text-slate-900">Secretary registrations</h2><p>Confirm the staff identity and assigned barangay before approval.</p></div>
                 <x-status-badge :status="$secretaryApprovalRequests->isEmpty() ? 'neutral' : 'pending'">{{ $secretaryApprovalRequests->count() }} pending</x-status-badge>
             </div>
             @if ($secretaryApprovalRequests->isEmpty())
-                <div class="dashboard-empty-state rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600"><span class="empty-icon"><x-app-icon name="check" /></span><strong>Approval queue is clear</strong><span>New secretary registrations will appear here automatically.</span></div>
+                <div class="dashboard-empty-state rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600"><span class="empty-icon"><x-app-icon name="check" /></span><strong>No first-time registrations pending</strong></div>
             @else
                 <div class="municipal-approval-list">
                     @foreach ($secretaryApprovalRequests as $secretary)

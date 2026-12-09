@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Barangay;
+use App\Models\SecretaryAccessRequest;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,10 +14,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -126,34 +129,82 @@ class AuthController extends Controller
             'user_id' => Str::upper(trim((string) $request->input('user_id'))),
         ]);
 
-        $validator = Validator::make($request->all(), [
+        $isSecretary = $request->input('role') === User::ROLE_BARANGAY;
+        $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'user_id' => ['nullable', 'required_if:role,'.User::ROLE_BARANGAY, 'string', 'max:100', 'alpha_dash', 'unique:users,staff_id'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::when(! $isSecretary, 'unique:users,email')],
+            'user_id' => ['exclude_unless:role,'.User::ROLE_BARANGAY, 'required', 'string', 'max:100', 'alpha_dash'],
+            'previous_login' => ['exclude_unless:role,'.User::ROLE_BARANGAY, 'nullable', 'string', 'max:255'],
             'role' => ['required', 'in:resident,barangay'],
             'barangay_id' => ['required', Rule::exists('barangays', 'id')->where('municipality', Barangay::MUNICIPALITY)],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
 
-        $validated = $validator->validate();
-
-        $user = DB::transaction(fn (): User => User::create([
+        $attributes = [
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'staff_id' => $validated['role'] === User::ROLE_BARANGAY
-                ? $validated['user_id']
-                : null,
+            'staff_id' => $validated['user_id'] ?? null,
             'role' => $validated['role'],
             'barangay_id' => $validated['barangay_id'],
             'approval_status' => User::APPROVAL_PENDING,
             'approved_at' => null,
             'password' => Hash::make($validated['password']),
-        ]));
+        ];
+
+        try {
+            $user = DB::transaction(function () use ($attributes, $isSecretary, $validated) {
+                if ($isSecretary && $this->requestExistingAccess($attributes, $validated['previous_login'] ?? null)) {
+                    return null;
+                }
+
+                return User::create($attributes);
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['email' => 'These registration details are already in use. Please try again or contact the DILG administrator.']);
+        }
+
+        if ($user === null) {
+            return redirect()->route('login')->with('status', 'Your existing-account request is awaiting DILG review. Once approved, sign in with the login details from your request.');
+        }
 
         Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()->route('dashboard');
+    }
+
+    private function requestExistingAccess(array $attributes, ?string $previousLogin): bool
+    {
+        $matches = User::where('email', $attributes['email'])->orWhere('staff_id', $attributes['staff_id']);
+        if ($previousLogin !== null) {
+            $field = str_contains($previousLogin, '@') ? 'email' : 'staff_id';
+            $previousLogin = $field === 'email' ? Str::lower($previousLogin) : Str::upper($previousLogin);
+            $matches->orWhere($field, $previousLogin);
+        }
+        $accounts = $matches->orderBy('id')->lockForUpdate()->get();
+        if ($accounts->isEmpty() && $previousLogin === null) {
+            return false;
+        }
+
+        $account = $accounts->first();
+        if ($accounts->count() !== 1 || ! $account->hasRole(User::ROLE_BARANGAY)
+            || (int) $account->barangay_id !== (int) $attributes['barangay_id']
+            || ($previousLogin !== null && strcasecmp((string) $account->{$field}, $previousLogin) !== 0)) {
+            throw ValidationException::withMessages(['user_id' => 'Check your secretary login details and assigned barangay, or contact the DILG administrator.']);
+        }
+
+        if (! SecretaryAccessRequest::storageReady()) {
+            throw ValidationException::withMessages(['user_id' => 'Existing-account requests are temporarily unavailable. Please contact the DILG administrator or try again later.']);
+        }
+        if (SecretaryAccessRequest::where('user_id', $account->id)->exists()) {
+            throw ValidationException::withMessages(['user_id' => 'An existing-account request is already awaiting DILG review. Contact the administrator to change the request.']);
+        }
+
+        SecretaryAccessRequest::create(['user_id' => $account->id] + Arr::only(
+            $attributes, ['barangay_id', 'name', 'email', 'staff_id', 'password']
+        ));
+
+        return true;
     }
 
     public function logout(Request $request): RedirectResponse

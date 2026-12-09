@@ -25,6 +25,8 @@ gosu www-data php artisan view:cache
 if [ "${RUN_MIGRATIONS:-false}" = 'true' ]; then
     gosu www-data php artisan migrate --force --no-interaction
 else
+    gosu www-data php artisan migrate --path=database/migrations/2026_12_09_000001_create_secretary_access_requests.php --force --no-interaction \
+        || echo 'Secretary access requests are unavailable until the secretary access request migration succeeds.' >&2
     # The registry-submission feature uses one additive, tracked table migration.
     # Keep unrelated application migrations opt-in while preparing this feature storage.
     gosu www-data php artisan migrate --path=database/migrations/2026_11_15_000001_create_registry_report_submissions_table.php --force --no-interaction \

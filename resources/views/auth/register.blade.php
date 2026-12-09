@@ -82,11 +82,16 @@
                         <div class="registration-fields grid grid-cols-1 gap-5 md:grid-cols-2">
                             <div class="field-group">
                                 <label for="user_id">Secretary-RBI user ID</label>
-                                <input id="user_id" name="user_id" type="text" value="{{ old('user_id') }}" autocomplete="username" placeholder="e.g. TO-BANDAY-001" @error('user_id') aria-invalid="true" @enderror @disabled(!$isSecretary) @required($isSecretary)>
-                                <small class="field-help">Letters, numbers, dashes, and underscores only.</small>
+                                <input id="user_id" name="user_id" type="text" value="{{ old('user_id') }}" autocomplete="username" aria-describedby="staff-id-help" placeholder="e.g. TO-BANDAY-001" @error('user_id') aria-invalid="true" @enderror @disabled(!$isSecretary) @required($isSecretary)>
+                                <small id="staff-id-help" class="field-help">You can reuse the staff ID assigned to your barangay, even with a new email. DILG will review your request for access to the existing account.</small>
                                 @error('user_id') <small class="field-error text-sm text-red-700">{{ $message }}</small> @enderror
                             </div>
 
+                            <div class="field-group">
+                                <label for="previous_login">Previous email or staff ID (optional)</label>
+                                <input id="previous_login" name="previous_login" type="text" value="{{ old('previous_login') }}" @disabled(!$isSecretary)>
+                                <small class="field-help">If both your email and staff ID have changed, enter one from your original account so DILG can restore access to your records.</small>
+                            </div>
                         </div>
                     </div>
 
@@ -148,7 +153,7 @@
                 secretaryFields.hidden = !isSecretary;
                 secretaryInputs.forEach((input) => {
                     input.disabled = !isSecretary;
-                    input.required = isSecretary;
+                    input.required = isSecretary && input.name === 'user_id';
                 });
 
                 title.textContent = isSecretary ? 'Secretary-RBI registration' : 'Resident registration';

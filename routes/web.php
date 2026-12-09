@@ -278,6 +278,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('role:'.User::ROLE_MUNICIPAL_LGU)
         ->name('municipal.secretaries.reject');
 
+    Route::middleware('role:'.User::ROLE_MUNICIPAL_LGU)->group(function () {
+        Route::post('/municipal/secretary-access/{accessRequest}/approve', [SecretaryApprovalController::class, 'approveAccess'])
+            ->name('municipal.secretary-access.approve');
+        Route::post('/municipal/secretary-access/{accessRequest}/reject', [SecretaryApprovalController::class, 'rejectAccess'])
+            ->name('municipal.secretary-access.reject');
+    });
+
     Route::put('/barangay/document-requests/{documentRequest}', [BarangayDocumentRequestController::class, 'update'])
         ->middleware('role:'.User::ROLE_BARANGAY)
         ->name('barangay.document-requests.update');
