@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Barangay;
+use App\Models\RegistryReportSubmission;
 use App\Support\RegistryRemarks;
 use Illuminate\Support\Collection;
 use RuntimeException;
@@ -13,6 +14,38 @@ class RegistrySpreadsheet
     private const COLUMNS = [6, 9, 18, 20, 18, 12, 16, 18, 22, 12, 6, 6, 13, 20, 16, 20, 30, 14];
 
     public function build(Collection $residents, Barangay $barangay, string $title): string
+    {
+        return $this->package($this->sheet($residents, $barangay, $title), 'R', max(11, $residents->count() + 10) + 2, 9, 10);
+    }
+
+    public function snapshot(RegistryReportSubmission $submission): string
+    {
+        $rows = [
+            $this->row(1, [$submission->scopeLabel().' — Barangay '.$submission->barangay_name], 1, 28),
+            $this->row(2, [$submission->reference().' · As of '.$submission->as_of->timezone('Asia/Manila')->format('M j, Y g:i A').' · '.$submission->record_count.' residents'], 3, 22),
+            $this->row(3, ['Submitted by '.($submission->submitter?->name ?? 'Account unavailable').' · '.$submission->submitted_at->timezone('Asia/Manila')->format('M j, Y g:i A')], 3, 22),
+            $this->row(4, array_values(RegistryReportSubmission::COLUMNS), 4, 48),
+        ];
+        $widths = [...self::COLUMNS, 23];
+        foreach ($submission->snapshot ?? [] as $i => $row) {
+            $values = RegistryReportSubmission::displayRow($row);
+            $rows[] = $this->row($i + 5, $values, $i % 2 ? 6 : 5, $this->rowHeight($values, $widths));
+        }
+        $columns = '';
+        foreach ($widths as $index => $width) {
+            $column = $index + 1;
+            $columns .= '<col min="'.$column.'" max="'.$column.'" width="'.$width.'" customWidth="1"/>';
+        }
+        $lastRow = count($rows);
+        $sheet = $this->xml('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+            .'<cols>'.$columns.'</cols><sheetData>'.implode('', $rows).'</sheetData><autoFilter ref="A4:S'.$lastRow.'"/>'
+            .'<mergeCells count="3"><mergeCell ref="A1:S1"/><mergeCell ref="A2:S2"/><mergeCell ref="A3:S3"/></mergeCells>'
+            .'<pageSetup paperSize="5" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>');
+        return $this->package($sheet, 'S', $lastRow, 4, 4);
+    }
+
+    private function package(string $sheet, string $lastColumn, int $lastRow, int $firstHeader, int $lastHeader): string
     {
         $directory = storage_path('framework/cache');
         if (! is_dir($directory) || ! is_writable($directory)) {
@@ -29,10 +62,14 @@ class RegistrySpreadsheet
             try {
                 $zip->addFromString('[Content_Types].xml', $this->xml('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'));
                 $zip->addFromString('_rels/.rels', $this->xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'));
-                $zip->addFromString('xl/workbook.xml', $this->xml('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Resident Registry" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">&apos;Resident Registry&apos;!$9:$10</definedName><definedName name="_xlnm.Print_Area" localSheetId="0">&apos;Resident Registry&apos;!$A$1:$R$'.(max(11, $residents->count() + 10) + 2).'</definedName></definedNames></workbook>'));
+                $printTitles = sprintf('&apos;Resident Registry&apos;!$%d:$%d', $firstHeader, $lastHeader);
+                $printArea = sprintf('&apos;Resident Registry&apos;!$A$1:$%s$%d', $lastColumn, $lastRow);
+                $zip->addFromString('xl/workbook.xml', $this->xml('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Resident Registry" sheetId="1" r:id="rId1"/></sheets><definedNames>'
+                    .'<definedName name="_xlnm.Print_Titles" localSheetId="0">'.$printTitles.'</definedName>'
+                    .'<definedName name="_xlnm.Print_Area" localSheetId="0">'.$printArea.'</definedName></definedNames></workbook>'));
                 $zip->addFromString('xl/_rels/workbook.xml.rels', $this->xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'));
                 $zip->addFromString('xl/styles.xml', $this->styles());
-                $zip->addFromString('xl/worksheets/sheet1.xml', $this->sheet($residents, $barangay, $title));
+                $zip->addFromString('xl/worksheets/sheet1.xml', $sheet);
             } finally {
                 $zip->close();
             }
@@ -112,12 +149,12 @@ class RegistrySpreadsheet
     }
 
     /** Reserve space for wrapped text, including explicit line breaks. */
-    private function rowHeight(array $values): int
+    private function rowHeight(array $values, array $widths = self::COLUMNS): int
     {
         $lines = 1;
         foreach ($values as $index => $value) {
             // Leave room for cell padding and wide characters in Excel's font-based widths.
-            $capacity = max(1, (int) floor((self::COLUMNS[$index] - 1) * 0.95));
+            $capacity = max(1, (int) floor(($widths[$index] - 1) * 0.95));
             $wrappedLines = 0;
             foreach (preg_split('/\R/u', (string) ($value ?? '')) as $paragraph) {
                 $used = 0;

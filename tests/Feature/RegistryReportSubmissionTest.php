@@ -52,7 +52,34 @@ class RegistryReportSubmissionTest extends TestCase
         $admin = User::factory()->create(['role' => User::ROLE_MUNICIPAL_LGU, 'barangay_id' => null]);
         $this->actingAs($admin)->get(route('municipal.registry-submissions.index'))->assertOk()->assertSee($submission->reference());
         $this->get(route('municipal.registry-submissions.show', $submission))->assertOk()
-            ->assertSee('Elsewhere')->assertSee('Residence needs confirmation');
+            ->assertSee('Elsewhere')->assertSee('Residence needs confirmation')
+            ->assertSee('Print')->assertSee('PDF (.pdf)')->assertSee('Word (.docx)')->assertSee('Excel (.xlsx)')->assertSee('CSV (.csv)');
+        $this->get(route('municipal.registry-submissions.show', ['submission' => $submission, 'print' => 1]))
+            ->assertOk()->assertSee('Print report')->assertSee('Elsewhere')->assertDontSee('Changed Live Record');
+        $download = route('municipal.registry-submissions.download', $submission);
+        $pdf = $this->get($download.'?format=pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertDownload($submission->reference().'.pdf')->getContent();
+        $this->assertStringStartsWith('%PDF-', $pdf);
+        foreach (['docx' => 'word/document.xml', 'xlsx' => 'xl/worksheets/sheet1.xml'] as $format => $part) {
+            $archive = $this->get($download.'?format='.$format)->assertOk()
+                ->assertDownload($submission->reference().'.'.$format)->getContent();
+            $path = tempnam(sys_get_temp_dir(), 'snapshot-test-');
+            try {
+                file_put_contents($path, $archive);
+                $zip = new \ZipArchive();
+                $this->assertTrue($zip->open($path));
+                $document = new \DOMDocument();
+                $xml = $zip->getFromName($part);
+                $zip->close();
+                $this->assertTrue($document->loadXML($xml));
+                $this->assertStringContainsString('Elsewhere', $document->textContent);
+                $this->assertStringContainsString('Residence needs confirmation', $document->textContent);
+                $this->assertStringNotContainsString('Changed Live Record', $document->textContent);
+            } finally {
+                unlink($path);
+            }
+        }
+        $this->get($download.'?format=unknown')->assertNotFound();
         $csv = $this->get(route('municipal.registry-submissions.download', $submission))->assertOk()
             ->assertHeader('content-type', 'text/csv; charset=UTF-8')->streamedContent();
         $this->assertStringContainsString('Here', $csv);
@@ -91,6 +118,10 @@ class RegistryReportSubmissionTest extends TestCase
         $this->actingAs($secretary)->get(route('municipal.registry-submissions.index'))->assertForbidden();
         $this->get(route('municipal.registry-submissions.show', $submission))->assertForbidden();
         $this->get(route('municipal.registry-submissions.download', $submission))->assertForbidden();
+        foreach (['pdf', 'docx', 'xlsx'] as $format) {
+            $this->get(route('municipal.registry-submissions.download', ['submission' => $submission, 'format' => $format]))->assertForbidden();
+        }
+        $this->get(route('municipal.registry-submissions.show', ['submission' => $submission, 'print' => 1]))->assertForbidden();
     }
 
     public function test_empty_scope_is_not_submitted(): void

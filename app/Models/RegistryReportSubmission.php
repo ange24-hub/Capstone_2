@@ -7,6 +7,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RegistryReportSubmission extends Model
 {
+    public const COLUMNS = [
+        'household_number' => 'HH No.', 'family_number' => 'Family No.', 'last_name' => 'Last Name',
+        'first_name' => 'First Name', 'middle_name' => 'Middle Name', 'suffix' => 'Qualifier',
+        'relationship_to_head' => 'Relationship to Household Head', 'purok' => 'Purok / Sitio',
+        'birth_place' => 'Place of Birth', 'birth_date' => 'Birth (mm-dd-yy)', 'recorded_age' => 'Age',
+        'sex' => 'Sex (M/F)', 'civil_status' => 'Civil Status', 'education_level' => 'Grade/Year/Level Completed',
+        'religion' => 'Religion', 'occupation' => 'Occupation', 'remarks' => 'Other Info', 'ethnicity' => 'Ethnicity',
+        'residence_status' => 'Residence status',
+    ];
+
+    public static function displayRow(array $row): array
+    {
+        if (!empty($row['birth_date'])) {
+            $row['birth_date'] = \Carbon\Carbon::parse($row['birth_date'])->format('m-d-y');
+        }
+        $row['sex'] = ['Male' => 'M', 'Female' => 'F'][$row['sex'] ?? ''] ?? ($row['sex'] ?? '');
+        return array_map(fn ($key) => $row[$key] ?? '', array_keys(self::COLUMNS));
+    }
+
     protected $fillable = [
         'barangay_id', 'submitted_by', 'scope', 'barangay_name', 'as_of',
         'record_count', 'snapshot', 'snapshot_hash', 'submitted_at',

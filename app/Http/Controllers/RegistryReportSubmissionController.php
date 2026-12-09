@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Inhabitant;
 use App\Models\RegistryReportSubmission;
+use App\Services\RegistrySnapshotPdf;
+use App\Services\RegistrySnapshotWord;
+use App\Services\RegistrySpreadsheet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -75,41 +78,39 @@ class RegistryReportSubmissionController extends Controller
         return view('municipal.registry-submissions.index', compact('submissions'));
     }
 
-    public function show(RegistryReportSubmission $submission)
+    public function show(Request $request, RegistryReportSubmission $submission)
     {
         $householdCount = collect($submission->snapshot ?? [])
             ->pluck('household_number')->filter()->unique()->count();
 
-        return view('municipal.registry-submissions.show', compact('submission', 'householdCount'));
+        $view = $request->boolean('print') ? 'print' : 'show';
+        return view('municipal.registry-submissions.'.$view, compact('submission', 'householdCount'));
     }
 
-    public function download(RegistryReportSubmission $submission): StreamedResponse
+    public function download(Request $request, RegistryReportSubmission $submission): \Illuminate\Http\Response|StreamedResponse
     {
-        $columns = [
-            'household_number' => 'HH No.', 'family_number' => 'Family No.', 'last_name' => 'Last Name',
-            'first_name' => 'First Name', 'middle_name' => 'Middle Name', 'suffix' => 'Qualifier',
-            'relationship_to_head' => 'Relationship to Household Head', 'purok' => 'Purok / Sitio',
-            'birth_place' => 'Place of Birth', 'birth_date' => 'Birth (mm-dd-yy)', 'recorded_age' => 'Age',
-            'sex' => 'Sex (M/F)', 'civil_status' => 'Civil Status', 'education_level' => 'Grade/Year/Level Completed',
-            'religion' => 'Religion', 'occupation' => 'Occupation', 'remarks' => 'Other Info', 'ethnicity' => 'Ethnicity',
-        ];
-        $headers = array_values($columns);
+        $format = $request->query('format', 'csv');
+        if ($format !== 'csv') {
+            [$bytes, $mime] = match ($format) {
+                'pdf' => [app(RegistrySnapshotPdf::class)->build($submission), 'application/pdf'],
+                'docx' => [app(RegistrySnapshotWord::class)->build($submission), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+                'xlsx' => [app(RegistrySpreadsheet::class)->snapshot($submission), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+                default => abort(404),
+            };
+            return response($bytes, 200, [
+                'Content-Type' => $mime,
+                'Content-Disposition' => 'attachment; filename="'.$submission->reference().'.'.$format.'"',
+            ]);
+        }
+        $headers = array_values(RegistryReportSubmission::COLUMNS);
         $filename = $submission->reference().'-'.str_replace(' ', '-', $submission->barangay_name).'.csv';
 
-        return response()->streamDownload(function () use ($submission, $headers, $columns): void {
+        return response()->streamDownload(function () use ($submission, $headers): void {
             $file = fopen('php://output', 'w');
             fwrite($file, "\xEF\xBB\xBF");
             fputcsv($file, $headers, ',', '"', '');
             foreach ($submission->snapshot ?? [] as $row) {
-                $values = array_map(fn ($key) => $row[$key] ?? '', array_keys($columns));
-                if (!empty($row['birth_date'])) {
-                    $dateIndex = array_search('birth_date', array_keys($columns), true);
-                    $values[$dateIndex] = \Carbon\Carbon::parse($row['birth_date'])->format('m-d-y');
-                }
-                if (isset($row['sex'])) {
-                    $sexIndex = array_search('sex', array_keys($columns), true);
-                    $values[$sexIndex] = ['Male' => 'M', 'Female' => 'F'][$row['sex']] ?? $row['sex'];
-                }
+                $values = RegistryReportSubmission::displayRow($row);
                 $values = array_map(fn ($value) => preg_match('/^[=+@\-\t\r]/', (string) $value) ? "'".$value : $value, $values);
                 fputcsv($file, $values, ',', '"', '');
             }
