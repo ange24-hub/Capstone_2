@@ -50,5 +50,16 @@ class MunicipalSubmissionHistoryTest extends TestCase
             ->assertViewHas('submissions', fn ($page) => $page->total() === 1)
             ->assertSee('November 2026')->assertSee('Jan 1, 2027');
         $this->get($url.'?barangay=Looc&year=2027&month=3')->assertOk()->assertSee('No submissions found');
+        foreach ([
+            ['rbi', 'Monthly RBI', route('rbi-updates.show', $report)],
+            ['population', 'Population report', route('reports.population.submissions.show', $population)],
+            ['registry', 'Registry snapshot', route('municipal.registry-submissions.show', $registry)],
+        ] as [$kind, $label, $detailUrl]) {
+            $this->get($url.'?barangay=Looc&report_type='.$kind)->assertOk()
+                ->assertViewHas('submissions', fn ($page) => $page->total() === 1 && $page->first()->kind === $kind)
+                ->assertSee('href="'.$detailUrl.'" aria-label="View '.$label.' #', false)
+                ->assertSee('>View</a>', false);
+        }
+        $this->get($url.'?report_type=unknown')->assertSessionHasErrors('report_type');
     }
 }

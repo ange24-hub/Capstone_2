@@ -16,6 +16,14 @@
                     @endforeach
                 </select>
             </label>
+            <label>Report type
+                <select name="report_type">
+                    <option value="">All report types</option>
+                    @foreach ($reportTypes as $kind => $type)
+                        <option value="{{ $kind }}" @selected(($filters['report_type'] ?? '') === $kind)>{{ $type['label'] }}</option>
+                    @endforeach
+                </select>
+            </label>
             <label>Submission year
                 <input name="year" type="number" min="1900" max="9998" placeholder="All years" value="{{ $filters['year'] ?? '' }}">
             </label>
@@ -38,26 +46,29 @@
         @if ($submissions->isNotEmpty())
             <div class="table-wrap w-full overflow-x-auto">
                 <table class="government-data-table">
-                    <thead><tr><th scope="col">Barangay</th><th scope="col">Report</th><th scope="col">Reporting period</th><th scope="col">Submitted (Philippine time)</th></tr></thead>
+                    <thead><tr><th scope="col">Barangay</th><th scope="col">Report type and reference</th><th scope="col">Reporting period</th><th scope="col">Submitted (Philippine time)</th><th scope="col">Action</th></tr></thead>
                     <tbody>
                         @foreach ($submissions as $report)
+                            @php
+                                $reportTitle = $reportTypes[$report->kind]['label'].' #'.$report->id;
+                                $reportUrl = route($reportTypes[$report->kind]['route'], $report->id);
+                            @endphp
                             <tr>
                                 <td>{{ $report->barangay_name ?: 'Barangay not recorded' }}</td>
+                                <td><a href="{{ $reportUrl }}">{{ $reportTitle }}</a></td>
                                 @switch($report->kind)
                                     @case('rbi')
-                                        <td><a href="{{ route('rbi-updates.show', $report->id) }}">Monthly RBI #{{ $report->id }}</a></td>
                                         <td>{{ $report->period_date ? \Carbon\CarbonImmutable::parse($report->period_date)->format('F Y') : 'Month not recorded' }}</td>
                                         @break
                                     @case('population')
-                                        <td><a href="{{ route('reports.population.submissions.show', $report->id) }}">Population report #{{ $report->id }}</a></td>
                                         <td>{{ (int) $report->semester === 1 ? '1st' : '2nd' }} semester {{ $report->report_year }}</td>
                                         @break
                                     @case('registry')
-                                        <td><a href="{{ route('municipal.registry-submissions.show', $report->id) }}">Registry snapshot #{{ $report->id }}</a></td>
                                         <td>As of {{ \Carbon\CarbonImmutable::parse($report->period_date, 'UTC')->timezone('Asia/Manila')->format('M j, Y') }}</td>
                                         @break
                                 @endswitch
                                 <td>{{ $report->submitted_at ? \Carbon\CarbonImmutable::parse($report->submitted_at, 'UTC')->timezone('Asia/Manila')->format('M j, Y · g:i A') : 'Date not recorded' }}</td>
+                                <td><a class="button secondary-button" href="{{ $reportUrl }}" aria-label="View {{ $reportTitle }}">View</a></td>
                             </tr>
                         @endforeach
                     </tbody>
