@@ -6,6 +6,10 @@ cd /d "%~dp0"
 set "LARAGON_ROOT=C:\laragon"
 if defined RBIM_LARAGON_ROOT set "LARAGON_ROOT=%RBIM_LARAGON_ROOT%"
 
+rem Signature previews and saved uploads need GD in the web server process.
+php -r "exit(extension_loaded('gd') ? 0 : 1);" >nul 2>&1
+if errorlevel 1 if exist "%LARAGON_ROOT%\bin\php\php-8.5.0-Win32-vs17-x64\php.exe" set "PATH=%LARAGON_ROOT%\bin\php\php-8.5.0-Win32-vs17-x64;%PATH%"
+
 set "MYSQL_HOME=%LARAGON_ROOT%\bin\mysql\mysql-8.0.30-winx64"
 set "MYSQL_SERVER=%MYSQL_HOME%\bin\mysqld.exe"
 set "MYSQL_ADMIN=%MYSQL_HOME%\bin\mysqladmin.exe"

@@ -366,6 +366,11 @@
 @endsection
 
 @push('scripts')
-@if($rbiSection === 'history')<script src="{{ asset('js/rbi-history.js') }}?v={{ filemtime(public_path('js/rbi-history.js')) }}" defer></script>@endif
+@if($rbiSection === 'history')
+    <script src="{{ asset('js/rbi-history.js') }}?v={{ filemtime(public_path('js/rbi-history.js')) }}" defer></script>
+@else
+    <script src="{{ asset('js/signature-preview.js') }}" defer></script>
+    <script src="{{ asset('js/rbi-signatures.js') }}?v={{ filemtime(public_path('js/rbi-signatures.js')) }}" defer></script>
+@endif
 <script type="module" src="{{ asset('js/rbi-entry-classification.js') }}?v={{ filemtime(public_path('js/rbi-entry-classification.js')) }}"></script>
 @endpush

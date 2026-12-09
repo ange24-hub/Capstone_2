@@ -151,24 +151,33 @@
             other.content.append(markerLink(`Household ${household.household_number} at this pin`, marker, households));
         }
         sameLocation.push({ number: household.household_number, marker, content });
-        householdMarkers.set(String(household.id), marker);
+        householdMarkers.set(String(household.id), { marker, group: households });
         if (Number(config.focusHouseholdId) === household.id) savedMarker = marker;
     });
     if (savedMarker) {
         map.setView(savedMarker.getLatLng(), 17);
         savedMarker.openPopup();
     }
-    document.getElementById('gis-resident-search').addEventListener('click', event => {
-        const button = event.target.closest('[data-zoom-household]');
-        if (!button) return;
-        const marker = householdMarkers.get(button.dataset.zoomHousehold);
-        if (!marker) return;
+    function zoomToSearchResult(id) {
+        const target = householdMarkers.get(String(id));
+        if (!target) return;
+        const { marker, group } = target;
+        savedMarker?.getElement()?.classList.remove('gis-search-pin');
         savedMarker = marker;
-        households.addTo(map);
+        group.addTo(map);
+        marker.getElement()?.classList.add('gis-search-pin');
         map.setView(marker.getLatLng(), locationZoom, { animate: false });
         marker.openPopup();
+        if (window.location.hash === '#gis-resident-search') {
+            window.history.replaceState(window.history.state, '', '#household-map');
+        }
         map.getContainer().scrollIntoView({ block: 'center' });
+    }
+    document.getElementById('gis-resident-search').addEventListener('click', event => {
+        const button = event.target.closest('[data-zoom-household]');
+        if (button) zoomToSearchResult(button.dataset.zoomHousehold);
     });
+    if (config.searchHouseholdId) zoomToSearchResult(config.searchHouseholdId);
 
     const formPanel = document.getElementById('gis-household-form-panel');
     const latitudeInput = document.getElementById('gis-household-latitude');
@@ -491,6 +500,10 @@
                 return content;
             }, { className: 'gis-household-popup', maxHeight: 300, minWidth: 200 });
             pins.addLayer(marker);
+            for (const { properties } of matches) {
+                const id = String(properties.household_id);
+                if (!householdMarkers.has(id)) householdMarkers.set(id, { marker, group });
+            }
             for (const saved of savedAtLocation.get(locationKey(latitude, longitude)) || []) {
                 saved.content.append(markerLink('Review remaining matches at this pin', marker, group));
             }
@@ -569,6 +582,15 @@
             const layer = makeLayer(data, descriptor);
             descriptor.group.addLayer(layer);
             descriptor.loaded = true;
+            if (descriptor.key === 'possible-rbi-matches') {
+                for (const button of document.querySelectorAll('[data-review-household]')) {
+                    button.hidden = !householdMarkers.has(button.dataset.reviewHousehold);
+                }
+                if (!savedMarker) {
+                    const id = config.searchReviewIds?.find(id => householdMarkers.has(String(id)));
+                    if (id != null) zoomToSearchResult(id);
+                }
+            }
             if (descriptor.key === 'barangay-boundaries') {
                 barangayAreas = data.features.map(feature => {
                     const bounds = [Infinity, Infinity, -Infinity, -Infinity];

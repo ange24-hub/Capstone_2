@@ -1,5 +1,5 @@
                     <h3 class="section-title text-lg font-semibold text-slate-900" id="certification-section">Monthly Form Certification</h3>
-                    <p>{{ ($collectSignatures ?? false) ? 'Draw or upload a signature to replace a saved one.' : 'Sign when submitting or adding this report to Consolidated RBI.' }}</p>
+                    <p>{{ ($collectSignatures ?? false) ? 'Draw or upload a signature to replace a saved one.' : 'You can draw or upload signatures now and save them with this form. Use plain paper for uploads.' }}</p>
                     <div class="rbi-signers grid grid-cols-1 gap-5 xl:grid-cols-3">
                         @php
                             $signers = $editingReport ? $editingReport->only(['certified_by', 'attested_by']) : $barangay->rbiSignerDefaults();
@@ -22,9 +22,8 @@
                                     </div>
                                 @endif
                                 <div><label for="{{ $nameField }}">Full name @if(($collectSignatures ?? false) && $nameField === 'attested_by')<x-required-mark />@endif</label><input id="{{ $nameField }}" name="{{ $nameField }}" type="text" value="{{ old($nameField, $defaultName) }}" placeholder="{{ $nameField === 'prepared_by' ? 'Full name of preparer' : 'Full name of '.$role }}" maxlength="255" @required(($collectSignatures ?? false) && $nameField === 'attested_by')></div>
-                                @if($collectSignatures ?? false)
                                 <div class="rbi-signature-methods" data-signature-field data-preview-url="{{ route('barangay.signature-preview') }}">
-                                <label>{{ $role }} signature @if($type !== 'certified')<x-required-mark />@endif</label>
+                                <span>{{ $role }} signature @if(($collectSignatures ?? false) && $type !== 'certified')<x-required-mark />@endif</span>
                                 @if ($editingReport?->{$pathField})
                                     <img class="signature-upload-preview" src="{{ route('rbi-updates.signature', [$editingReport, $type]) }}" alt="Saved {{ $role }} signature">
                                     <small class="field-help">Saved signature. Upload or draw below only to replace it.</small>
@@ -43,7 +42,6 @@
                                     <input name="{{ $field }}" type="hidden" value="{{ old($field) }}">
                                 </div>
                                 </div>
-                                @endif
                             </section>
                         @endforeach
                     </div>

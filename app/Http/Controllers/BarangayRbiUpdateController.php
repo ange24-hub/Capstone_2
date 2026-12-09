@@ -178,14 +178,6 @@ class BarangayRbiUpdateController extends Controller
         }
 
         $submitted = $request->boolean('submit_to_municipal');
-        [$preparedSignaturePath, $attestedSignaturePath] = $this->storeReportSignatures(
-            $request,
-            null,
-            null,
-            $submitted,
-            $attestedBy
-        );
-
         $rbiUpdate = new BarangayRbiUpdate;
         $this->saveMonthlyReport($request, $rbiUpdate, [
             'rbi_form_version_id' => $version->id,
@@ -197,11 +189,8 @@ class BarangayRbiUpdateController extends Controller
             'as_of_date' => $validated['as_of_date'] ?? null,
             'prepared_by' => $preparedBy,
             'prepared_role' => $validated['prepared_role'] ?? null,
-            'prepared_signature_path' => $preparedSignaturePath,
             'certified_by' => $validated['certified_by'] ?? $signers['certified_by'],
-            'certified_signature_path' => $submitted ? $this->storeSignature($request, 'certified') : null,
             'attested_by' => $attestedBy,
-            'attested_signature_path' => $attestedSignaturePath,
             'status' => $submitted ? BarangayRbiUpdate::STATUS_SUBMITTED : BarangayRbiUpdate::STATUS_DRAFT,
             'families' => null,
             'rows' => $rows,
@@ -268,14 +257,6 @@ class BarangayRbiUpdateController extends Controller
                 ->withInput();
         }
 
-        [$preparedSignaturePath, $attestedSignaturePath] = $this->storeReportSignatures(
-            $request,
-            $rbiUpdate->prepared_signature_path,
-            $rbiUpdate->attested_signature_path,
-            $request->boolean('submit_to_municipal'),
-            $attestedBy
-        );
-
         $this->saveMonthlyReport($request, $rbiUpdate, [
             ...$this->uploadedLogoAttributes($request),
             'prepared_role' => $request->input('prepared_role', $rbiUpdate->prepared_role),
@@ -284,13 +265,8 @@ class BarangayRbiUpdateController extends Controller
             'reporting_month' => date('Y-m-01', strtotime($validated['reporting_month'])),
             'as_of_date' => $validated['as_of_date'] ?? null,
             'prepared_by' => $preparedBy,
-            'prepared_signature_path' => $preparedSignaturePath,
             'certified_by' => $validated['certified_by'] ?? $rbiUpdate->certified_by,
-            'certified_signature_path' => $request->boolean('submit_to_municipal')
-                ? $this->storeSignature($request, 'certified', $rbiUpdate->certified_signature_path)
-                : $rbiUpdate->certified_signature_path,
             'attested_by' => $attestedBy,
-            'attested_signature_path' => $attestedSignaturePath,
             'families' => null,
             'rows' => $rows,
             'deceased_rows' => $deceasedRows,
@@ -514,20 +490,37 @@ class BarangayRbiUpdateController extends Controller
 
     private function saveMonthlyReport(Request $request, BarangayRbiUpdate $report, array $attributes): void
     {
-        DB::transaction(function () use ($request, $report, $attributes) {
-            $area = Barangay::whereKey($request->user()->barangay_id)->lockForUpdate()->firstOrFail();
-            if ($report->exists) {
-                abort_unless($report->barangay_name === $area->name, 403);
+        $newFiles = [];
+        try {
+            DB::transaction(function () use ($request, $report, $attributes, &$newFiles) {
+                $area = Barangay::whereKey($request->user()->barangay_id)->lockForUpdate()->firstOrFail();
+                if ($report->exists) {
+                    $report->refresh();
+                    abort_unless($report->barangay_name === $area->name, 403);
+                }
+                if (array_key_exists('logo_path', $attributes)) {
+                    $area->update(['logo_path' => $attributes['logo_path']]);
+                } elseif (! $report->exists) {
+                    $attributes['logo_path'] = $area->logo_path;
+                }
+                $this->validateReportSignatures($request, $report, $attributes['attested_by'], $request->boolean('submit_to_municipal'));
+                foreach (['prepared', 'certified', 'attested'] as $slot) {
+                    $column = $slot.'_signature_path';
+                    $attributes[$column] = $this->storeSignature($request, $slot, $report->{$column});
+                    if ($request->attributes->has($slot.'_normalized_signature')) {
+                        $newFiles[] = $attributes[$column];
+                    }
+                }
+                $report->fill($attributes)->save();
+                $this->rememberRbiSignatures($request, $report);
+                $this->syncRelationalRecords($report, $attributes['rows'], $attributes['deceased_rows']);
+            });
+        } catch (\Throwable $error) {
+            if ($newFiles) {
+                Storage::delete($newFiles);
             }
-            if (array_key_exists('logo_path', $attributes)) {
-                $area->update(['logo_path' => $attributes['logo_path']]);
-            } elseif (! $report->exists) {
-                $attributes['logo_path'] = $area->logo_path;
-            }
-            $report->fill($attributes)->save();
-            $this->rememberRbiSignatures($request, $report);
-            $this->syncRelationalRecords($report, $attributes['rows'], $attributes['deceased_rows']);
-        });
+            throw $error;
+        }
         $request->user()->unsetRelation('barangay');
     }
 
@@ -1209,28 +1202,6 @@ class BarangayRbiUpdateController extends Controller
                 ->contains(fn (string $value): bool => $value !== ''))
             ->values()
             ->all();
-    }
-
-    private function storeReportSignatures(
-        Request $request,
-        ?string $currentPreparedPath,
-        ?string $currentAttestedPath,
-        bool $required,
-        string $attestedBy
-    ): array {
-        if (! $required) {
-            return [$currentPreparedPath, $currentAttestedPath];
-        }
-        $report = new BarangayRbiUpdate([
-            'prepared_signature_path' => $currentPreparedPath,
-            'attested_signature_path' => $currentAttestedPath,
-        ]);
-        $this->validateReportSignatures($request, $report, $attestedBy);
-
-        return [
-            $this->storeSignature($request, 'prepared', $currentPreparedPath),
-            $this->storeSignature($request, 'attested', $currentAttestedPath),
-        ];
     }
 
     private function cleanDeceasedRows(array $rows): array

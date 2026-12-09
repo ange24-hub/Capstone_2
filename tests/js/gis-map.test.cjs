@@ -6,7 +6,7 @@ const geometryScope = { window: {} };
 vm.runInNewContext(fs.readFileSync('public/js/gis-geometry.js', 'utf8'), geometryScope);
 const geometry = geometryScope.window.GisGeometry;
 
-function startMap({ failBuildingsOnce = false, writableBarangayId = null, hazardFeatures = {}, markers = [], pinStyles = {} } = {}) {
+function startMap({ searchReviewIds = [], searchHouseholdId = null, failBuildingsOnce = false, writableBarangayId = null, hazardFeatures = {}, markers = [], pinStyles = {} } = {}) {
     const nodes = new Map();
     const element = () => ({
         value: '', open: false, hidden: false, options: [], events: {},
@@ -25,7 +25,7 @@ function startMap({ failBuildingsOnce = false, writableBarangayId = null, hazard
         on(event, handler) { (this.events[event] ||= []).push(handler); return this; },
         getZoom: () => 13, hasLayer: layer => active.has(layer),
         removeLayer(layer) { active.delete(layer); return this; },
-        fitBounds() {}, getBoundsZoom: () => 11, setMinZoom() {}, setMaxBounds() {}, panInsideBounds() {},
+        fitBounds() { this.fitted = true; }, getBoundsZoom: () => 11, setMinZoom() {}, setMaxBounds() {}, panInsideBounds() {},
         invalidateSize() {},
         project: () => ({ x: 100, y: 100 }), unproject: point => point,
         getContainer: () => node('household-map'), mouseEventToLatLng: event => event.latlng,
@@ -53,7 +53,7 @@ function startMap({ failBuildingsOnce = false, writableBarangayId = null, hazard
     };
     const keys = ['municipal-boundary', 'barangay-boundaries', 'building-points', 'possible-rbi-matches', 'flood', 'landslide', 'storm-surge'];
     const styles = { household: { color: '#15803d' }, senior: { color: '#b45309' }, pwd: { color: '#7e22ce' }, senior_pwd: { color: '#1d4ed8' }, ...pinStyles };
-    node('gis-map-config').textContent = JSON.stringify({ markers, pinStyles: styles, layers: Object.fromEntries(keys.map(key => [key, key])), scoped: false,
+    node('gis-map-config').textContent = JSON.stringify({ markers, searchHouseholdId, searchReviewIds, pinStyles: styles, layers: Object.fromEntries(keys.map(key => [key, key])), scoped: false,
         writableBarangayId, confirmUrl: '/households/__HOUSEHOLD__/confirm-location', membersUrl: '/households/__HOUSEHOLD__/members' });
     const requests = new Map();
     let tooltip;
@@ -84,7 +84,7 @@ function startMap({ failBuildingsOnce = false, writableBarangayId = null, hazard
         svg: () => ({}), canvas: () => ({}), featureGroup: () => layer(), layerGroup: () => layer(),
         point: (x, y) => ({ x, y }), latLng: (lat, lng) => ({ lat, lng }), polygon: () => layer(),
         tooltip: () => (tooltip = layer()), circleMarker: (position, options) => Object.assign(layer(options), {
-            getLatLng: () => position, openPopup() { this.opened = true; },
+            getLatLng: () => position, getElement: () => null, openPopup() { this.opened = true; },
         }),
         control: { layers(base, initial) { Object.entries(initial).forEach(([name, group]) => overlays.set(name, group)); return control; } },
         geoJSON(data, options) {
@@ -99,12 +99,13 @@ function startMap({ failBuildingsOnce = false, writableBarangayId = null, hazard
             return group;
         },
     };
-    const document = { getElementById: node, createElement: element, createTextNode: textContent => ({ textContent }), querySelector: selector => selector.includes('csrf-token') ? { content: 'test-token' } : null };
+    const reviewButtons = searchReviewIds.map(id => ({ hidden: true, dataset: { reviewHousehold: String(id) } }));
+    const document = { querySelectorAll: () => reviewButtons, getElementById: node, createElement: element, createTextNode: textContent => ({ textContent }), querySelector: selector => selector.includes('csrf-token') ? { content: 'test-token' } : null };
     vm.runInNewContext(fs.readFileSync('public/js/gis-map.js', 'utf8'), {
-        document, window: { L, GisGeometry: geometry }, L, fetch, AbortController, setTimeout, clearTimeout,
+        document, window: { L, GisGeometry: geometry, location: { hash: '#gis-resident-search' }, history: { replaceState(state, title, hash) { map.hash = hash; } } }, L, fetch, AbortController, setTimeout, clearTimeout,
         console: { error() {} },
     });
-    return { map, active, overlays, control, requests, node, tooltip };
+    return { map, active, overlays, control, requests, node, tooltip, reviewButtons };
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -130,6 +131,35 @@ test('selecting a resident shows the correct styled household pin even when the 
     assert.equal(group.children[0].opened, true);
     assert.deepEqual(Array.from(app.map.position), [10.26, 125.02]);
     assert.equal(app.map.zoom, 21);
+});
+
+test('search immediately opens the target pin and late boundaries preserve the household zoom', async () => {
+    const markers = [24, 25].map((id, index) => ({
+        id, residents: [], latitude: 10.25 + index * 0.01, longitude: 125.02, pin_category: 'household',
+    }));
+    const app = startMap({ markers, searchHouseholdId: 25 });
+    const group = app.overlays.get('Registered households');
+    assert.equal(group.children[1].opened, true);
+    assert.equal(group.children[0].opened, undefined);
+    assert.equal(app.map.hash, '#household-map');
+    await settle();
+    assert.deepEqual(Array.from(app.map.position), [10.26, 125.02]);
+    assert.equal(app.map.zoom, 21);
+    assert.equal(app.map.fitted, undefined);
+});
+
+test('search waits for an eligible RBI review pin and leaves unmatched households unpinned', async () => {
+    const app = startMap({ searchReviewIds: [999, 112] });
+    assert.equal(app.map.zoom, 13);
+    await settle();
+    const review = app.overlays.get('Possible RBI matches');
+    const pin = review.children[0].children[0];
+    assert.equal(pin.opened, true);
+    assert.equal(app.map.zoom, 21);
+    assert.equal(app.reviewButtons[0].hidden, true);
+    assert.equal(app.reviewButtons[1].hidden, false);
+    assert.equal(app.map.hash, '#household-map');
+    assert.equal(app.overlays.get('Registered households').children.length, 0);
 });
 
 test('buildings and boundaries load by default and can be restored without duplicate requests', async () => {

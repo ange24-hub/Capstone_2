@@ -189,7 +189,26 @@ class GisMappingTest extends TestCase
         }
         $this->actingAs($staff)->get(route('spatial.index', ['resident' => 'Cruz, Jane']))->assertOk()
             ->assertSee('Jane Mapped Cruz')->assertSee('data-zoom-household=', false)->assertSee('No saved location')
-            ->assertViewHas('residentResults', fn ($results) => $results->pluck('middle_name')->sort()->values()->all() === ['Mapped', 'Unmapped']);
+            ->assertViewHas('searchResults', fn ($results) => $results->pluck('household_number')->all() === ['Mapped', 'Unmapped'])
+            ->assertViewHas('searchHouseholdId', Household::where('household_number', 'Mapped')->sole()->id);
+    }
+
+    public function test_household_search_prefers_an_exact_name_or_number_and_skips_unmapped_pins(): void
+    {
+        $area = Barangay::where('name', 'San Isidro')->firstOrFail();
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_BARANGAY, 'barangay_id' => $area->id]));
+        $home = Household::create(['barangay_id' => $area->id, 'household_number' => '42', 'household_name' => 'Example Family',
+            'latitude' => 10.26, 'longitude' => 125.02]);
+        $unmapped = Household::create(['barangay_id' => $area->id, 'household_number' => '4', 'household_name' => 'Example']);
+        foreach (['42', 'example family'] as $query) {
+            $this->get(route('spatial.index', ['resident' => $query]))->assertOk()
+                ->assertViewHas('searchHouseholdId', $home->id)->assertSee('Example Family');
+        }
+        foreach (['4', 'unmatched name'] as $query) {
+            $response = $this->get(route('spatial.index', ['resident' => $query]))->assertOk();
+            $this->assertNull($response->viewData('searchHouseholdId'));
+            $response->assertViewHas('searchReviewIds', $query === '4' ? [$unmapped->id] : []);
+        }
     }
 
     public function test_secretary_sees_whole_municipality_but_only_own_households_are_editable(): void

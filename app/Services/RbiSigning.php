@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 trait RbiSigning
 {
-    private function validateReportSignatures(Request $request, ?BarangayRbiUpdate $report = null, ?string $attestedBy = null): void
+    private function validateReportSignatures(Request $request, ?BarangayRbiUpdate $report = null, ?string $attestedBy = null, bool $required = true): void
     {
         $rules = [];
         foreach (['prepared', 'certified', 'attested'] as $type) {
@@ -52,12 +52,12 @@ trait RbiSigning
                 && strcasecmp(trim((string) $request->input($type.'_by')), trim((string) $report->{$type.'_by'})) !== 0) {
                 $errors[$type.'_signature_data'] = 'Draw or upload the signature for the new printed name.';
             }
-            if ($type !== 'certified' && ! $image && ! ($path && Storage::exists($path))) {
+            if ($required && $type !== 'certified' && ! $image && ! ($path && Storage::exists($path))) {
                 $errors[$type.'_signature_data'] ??= 'Draw or upload the '.($type === 'prepared' ? 'BHW / Encoder' : 'Punong Barangay').' signature.';
             }
         }
         $attestedBy ??= (string) $request->input('attested_by', $report?->attested_by ?: $request->user()->barangay?->punong_barangay_name);
-        if (trim($attestedBy) === '') {
+        if ($required && trim($attestedBy) === '') {
             $errors['attested_by'] = 'Enter the Punong Barangay name for the monthly form.';
         }
         if ($errors) {

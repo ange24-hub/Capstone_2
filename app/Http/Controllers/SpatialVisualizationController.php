@@ -62,26 +62,53 @@ class SpatialVisualizationController extends Controller
             ->get(['id', 'barangay_id', 'household_name', 'household_number']);
 
         $residentSearch = trim((string) $request->query('resident'), " ,\t\n\r");
-        $residentResults = null;
+        $mappedHouseholdIds = $households->keyBy('id');
+        $searchResults = null;
+        $searchHouseholdId = null;
+        $searchReviewIds = [];
         if ($residentSearch !== '') {
             $barangayId = $isBarangaySecretary ? $request->user()->barangay_id : $scope?->id;
-            $residents = Inhabitant::query()->with(['household.barangay'])
-                ->where('status', Inhabitant::STATUS_ACTIVE)
-                ->where(fn ($q) => $q->whereNull('residence_status')->orWhere('residence_status', '!=', Inhabitant::RESIDENCE_ELSEWHERE))
-                ->whereHas('household', fn ($query) => $query->when($barangayId, fn ($q) => $q->where('barangay_id', $barangayId)))
-                ->when($barangayId, fn ($query) => $query->where('barangay_id', $barangayId));
-            foreach (preg_split('/[\s,]+/u', $residentSearch, -1, PREG_SPLIT_NO_EMPTY) as $word) {
-                $pattern = '%'.strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-                $residents->whereRaw("(first_name LIKE ? ESCAPE '!' OR last_name LIKE ? ESCAPE '!' OR middle_name LIKE ? ESCAPE '!')", [$pattern, $pattern, $pattern]);
-            }
-            $residentResults = $residents->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+            $words = preg_split('/[\s,]+/u', $residentSearch, -1, PREG_SPLIT_NO_EMPTY);
+            $patterns = array_map(fn ($word) => '%'.strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']).'%', $words);
+            $matchingResidents = function ($query) use ($patterns, $barangayId) {
+                $query->where('status', Inhabitant::STATUS_ACTIVE)
+                    ->where(fn ($q) => $q->whereNull('residence_status')->orWhere('residence_status', '!=', Inhabitant::RESIDENCE_ELSEWHERE))
+                    ->when($barangayId, fn ($q) => $q->where('barangay_id', $barangayId));
+                foreach ($patterns as $pattern) {
+                    $query->whereRaw("(first_name LIKE ? ESCAPE '!' OR last_name LIKE ? ESCAPE '!' OR middle_name LIKE ? ESCAPE '!')", [$pattern, $pattern, $pattern]);
+                }
+            };
+            $searchResults = (clone $registryQuery)
+                ->when($isBarangaySecretary, fn ($q) => $q->where('barangay_id', $barangayId))
+                ->where(function ($query) use ($patterns, $matchingResidents) {
+                    $query->where(function ($household) use ($patterns) {
+                        foreach ($patterns as $pattern) {
+                            $household->whereRaw("(household_number LIKE ? ESCAPE '!' OR household_name LIKE ? ESCAPE '!')", [$pattern, $pattern]);
+                        }
+                    })->orWhereHas('inhabitants', $matchingResidents);
+                })
+                ->with(['barangay:id,name', 'inhabitants' => $matchingResidents])
+                ->select('households.*')
+                ->selectRaw('CASE WHEN LOWER(household_number) = LOWER(?) OR LOWER(household_name) = LOWER(?) THEN 0 ELSE 1 END AS search_rank', [$residentSearch, $residentSearch])
+                ->orderBy('search_rank')
+                ->orderByRaw('CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN 0 ELSE 1 END')
+                ->orderBy('household_number')->orderBy('id')
                 ->simplePaginate(10)->withQueryString()->fragment('gis-resident-search');
+            $firstMatch = $searchResults->getCollection()->first();
+            if ($firstMatch && $mappedHouseholdIds->has($firstMatch->id)) {
+                $searchHouseholdId = $firstMatch->id;
+            } elseif ($firstMatch) {
+                $searchReviewIds = $searchResults->getCollection()->where('search_rank', $firstMatch->search_rank)
+                    ->pluck('id')->values()->all();
+            }
         }
 
         return view('spatial.index', [
             'residentSearch' => $residentSearch,
-            'residentResults' => $residentResults,
-            'mappedHouseholdIds' => $households->keyBy('id'),
+            'searchResults' => $searchResults,
+            'mappedHouseholdIds' => $mappedHouseholdIds,
+            'searchHouseholdId' => $searchHouseholdId,
+            'searchReviewIds' => $searchReviewIds,
             'editingHousehold' => $editingHousehold,
             'defaultFormBarangayId' => $editingHousehold?->barangay_id ?? ($isBarangaySecretary ? $request->user()->barangay_id : $scope?->id),
             'writableBarangayName' => $isBarangaySecretary ? $request->user()->barangay->name : null,

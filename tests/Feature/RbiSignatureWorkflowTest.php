@@ -78,25 +78,44 @@ class RbiSignatureWorkflowTest extends TestCase
             ->get($form)->assertOk()->assertDontSee('Second Secretary')->assertDontSee('Second Captain');
     }
 
-    public function test_resident_and_deceased_saves_ignore_signature_inputs_and_show_no_signature_controls(): void
+    public function test_monthly_form_saves_drawn_and_uploaded_signatures_before_submission(): void
     {
         $this->staff();
-        foreach (['residents', 'deceased'] as $index => $section) {
-            $this->get(route('barangay.rbi-updates.'.$section))->assertOk()
-                ->assertDontSee('<canvas', false)->assertDontSee('name="prepared_signature_upload"', false);
-            $payload = $this->payload($section);
-            $payload['reporting_month'] = '2026-0'.($index + 8);
-            $payload += ['prepared_signature_data' => self::SIGNATURE, 'attested_signature_data' => self::SIGNATURE,
-                'certified_signature_upload' => UploadedFile::fake()->create('ignored.txt', 1)];
-            $this->post(route('barangay.rbi-updates.store'), $payload)->assertSessionHasNoErrors();
-            $report = BarangayRbiUpdate::latest('id')->firstOrFail();
-            foreach (['prepared', 'certified', 'attested'] as $type) {
-                $this->assertNull($report->{$type.'_signature_path'});
-            }
-            $this->assertSame('draft', $report->status);
-            $this->assertNull($report->submitted_at);
-        }
-        $this->assertSame([], Storage::allFiles('rbi-signatures'));
+        $this->get(route('barangay.rbi-updates.index'))->assertOk()
+            ->assertSeeInOrder(['name="prepared_by"', 'name="prepared_signature_upload"', '<canvas',
+                'name="certified_by"', 'name="certified_signature_upload"', '<canvas',
+                'name="attested_by"', 'name="attested_signature_upload"', '<canvas'], false)
+            ->assertSee('rbi-signatures.js');
+
+        $image = imagecreatetruecolor(300, 120);
+        imagefill($image, 0, 0, imagecolorallocate($image, 225, 215, 185));
+        imagefilledrectangle($image, 210, 30, 275, 43, imagecolorallocate($image, 20, 35, 75));
+        ob_start();
+        imagejpeg($image);
+        $upload = UploadedFile::fake()->createWithContent('signature.jpg', ob_get_clean());
+        $payload = $this->payload('monthly');
+        $this->post(route('barangay.rbi-updates.store'), $payload + [
+            'prepared_signature_data' => self::SIGNATURE, 'certified_signature_upload' => $upload,
+        ])->assertSessionHasNoErrors();
+        $report = BarangayRbiUpdate::sole();
+        $this->assertSame('draft', $report->status);
+        $this->assertNull($report->submitted_at);
+        $this->assertNull($report->attested_signature_path);
+        Storage::assertExists($report->prepared_signature_path);
+        $png = imagecreatefromstring(Storage::get($report->certified_signature_path));
+        $this->assertSame(127, imagecolorat($png, 0, 0) >> 24);
+        $this->assertLessThan(10, imagecolorat($png, 180, 36) >> 24);
+
+        $this->get(route('barangay.rbi-updates.residents', ['edit' => $report->id]))->assertOk()
+            ->assertSee(route('rbi-updates.signature', [$report, 'certified']));
+        $this->post(route('barangay.rbi-updates.submit', $report))->assertSessionHasErrors('attested_signature_data');
+        $this->put(route('barangay.rbi-updates.update', $report), $payload + [
+            'attested_signature_data' => self::SIGNATURE,
+        ])->assertSessionHasNoErrors();
+        $this->post(route('barangay.rbi-updates.submit', $report))->assertSessionHasNoErrors();
+        $this->assertSame('submitted', $report->fresh()->status);
+        $this->assertSame($report->certified_signature_path, $report->fresh()->certified_signature_path);
+        $this->assertCount(3, Storage::allFiles('rbi-signatures'));
     }
 
     public function test_history_actions_open_upload_and_draw_step_for_the_saved_report(): void
@@ -168,9 +187,11 @@ class RbiSignatureWorkflowTest extends TestCase
         $report = $this->draft();
         Storage::put('rbi-signatures/existing.png', base64_decode(explode(',', self::SIGNATURE)[1]));
         $report->update(['prepared_signature_path' => 'rbi-signatures/existing.png']);
-        $this->put(route('barangay.rbi-updates.update', $report), $this->payload() + [
-            'prepared_signature_data' => self::SIGNATURE, 'attested_signature_data' => self::SIGNATURE,
-        ])->assertSessionHasNoErrors();
+        $this->put(route('barangay.rbi-updates.update', $report), $this->payload())
+            ->assertSessionHasNoErrors();
+        $this->put(route('barangay.rbi-updates.update', $report), array_replace($this->payload(), [
+            'prepared_by' => 'Different Encoder',
+        ]))->assertSessionHasErrors('prepared_signature_data');
         $this->assertSame('rbi-signatures/existing.png', $report->fresh()->prepared_signature_path);
         $this->assertNull($report->fresh()->attested_signature_path);
         $this->assertCount(1, Storage::allFiles('rbi-signatures'));

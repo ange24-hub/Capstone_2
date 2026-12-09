@@ -117,22 +117,28 @@
         <div class="gis-resident-search" id="gis-resident-search">
             <form method="GET" action="{{ route('spatial.index') }}#gis-resident-search">
                 @if($selectedBarangayId)<input type="hidden" name="barangay_id" value="{{ $selectedBarangayId }}">@endif
-                <label for="gis-resident-name">Find a resident’s household</label>
-                <div class="gis-map-actions"><input type="search" id="gis-resident-name" name="resident" placeholder="First name or surname" maxlength="160" value="{{ $residentSearch }}" required><button type="submit">Search</button></div>
+                <label for="gis-resident-name">Find a household</label>
+                <div class="gis-map-actions"><input type="search" id="gis-resident-name" name="resident" placeholder="Resident name, household name or number" maxlength="160" value="{{ $residentSearch }}" required><button type="submit">Search</button></div>
             </form>
-            @if($residentResults)
-                <ul>@forelse($residentResults as $resident)
-                    <li>{{ $resident->fullName() }} · {{ $resident->household->barangay->name }} · Household {{ $resident->household->household_number }}
-                        @if($mappedHouseholdIds->has($resident->household_id))
-                            <button type="button" class="secondary-button" data-zoom-household="{{ $resident->household_id }}" aria-label="Zoom to household {{ $resident->household->household_number }} for {{ $resident->fullName() }}">Zoom to household</button>
+            @if($searchResults)
+                <ul>@forelse($searchResults as $household)
+                    <li>
+                        <span>@if($household->household_name){{ $household->household_name }} · @endif{{ $household->barangay->name }} · Household {{ $household->household_number }}
+                            @if($household->inhabitants->isNotEmpty())
+                                · {{ $household->inhabitants->map(fn ($person) => $person->fullName())->implode(', ') }}
+                            @endif
+                        </span>
+                        @if($mappedHouseholdIds->has($household->id))
+                            <button type="button" class="secondary-button" data-zoom-household="{{ $household->id }}" aria-label="Zoom to household {{ $household->household_number }} in {{ $household->barangay->name }}">Zoom to household</button>
                         @else
                             <span>No saved location</span>
+                            <button type="button" class="secondary-button" data-review-household="{{ $household->id }}" data-zoom-household="{{ $household->id }}" hidden>Zoom to possible RBI match</button>
                         @endif
                     </li>
                 @empty
-                    <li>No matching resident in this area.</li>
+                    <li>No matching household or resident in this area.</li>
                 @endforelse</ul>
-                {{ $residentResults->links() }}
+                {{ $searchResults->links() }}
             @endif
         </div>
         <div class="gis-map-canvas">
@@ -265,6 +271,6 @@
 @push('scripts')
     <script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
     <script src="{{ asset('js/gis-geometry.js') }}?v={{ filemtime(public_path('js/gis-geometry.js')) }}"></script>
-    <script id="gis-map-config" type="application/json">{!! json_encode(['markers' => $markers, 'pinStyles' => $pinStyles, 'layers' => $layerUrls, 'scoped' => $selectedBarangayId !== null, 'focusHouseholdId' => session('mapped_household_id', $editingHousehold?->id), 'writableBarangayName' => $writableBarangayName, 'writableBarangayId' => $writableBarangayName ? auth()->user()->barangay_id : null, 'membersUrl' => route('spatial.households.members', ['household' => '__HOUSEHOLD__'], false), 'confirmUrl' => route('spatial.households.confirm', ['household' => '__HOUSEHOLD__'], false)], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+    <script id="gis-map-config" type="application/json">{!! json_encode(['markers' => $markers, 'pinStyles' => $pinStyles, 'layers' => $layerUrls, 'scoped' => $selectedBarangayId !== null, 'searchHouseholdId' => $searchHouseholdId, 'searchReviewIds' => $searchReviewIds, 'focusHouseholdId' => session('mapped_household_id', $editingHousehold?->id), 'writableBarangayName' => $writableBarangayName, 'writableBarangayId' => $writableBarangayName ? auth()->user()->barangay_id : null, 'membersUrl' => route('spatial.households.members', ['household' => '__HOUSEHOLD__'], false), 'confirmUrl' => route('spatial.households.confirm', ['household' => '__HOUSEHOLD__'], false)], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     <script src="{{ asset('js/gis-map.js') }}?v={{ filemtime(public_path('js/gis-map.js')) }}" defer></script>
 @endpush

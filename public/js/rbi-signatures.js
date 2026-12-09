@@ -6,16 +6,39 @@
         const preview = field.querySelector('[data-upload-preview]');
         const context = canvas.getContext('2d');
         const ratio = Math.max(window.devicePixelRatio || 1, 1);
-        const bounds = canvas.getBoundingClientRect();
-        canvas.width = Math.max(Math.round(bounds.width * ratio), 1);
-        canvas.height = Math.max(Math.round(bounds.height * ratio), 1);
-        context.setTransform(ratio, 0, 0, ratio, 0, 0);
-        context.strokeStyle = '#073353';
-        context.lineWidth = 2.25;
-        context.lineCap = 'round';
-        context.lineJoin = 'round';
         let drawing = false;
         let previewUrl;
+        // The monthly form starts with the certification step hidden.
+        let initialized = false;
+        const initializeCanvas = () => {
+            if (initialized) return;
+            const bounds = canvas.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) return;
+            canvas.width = Math.max(Math.round(bounds.width * ratio), 1);
+            canvas.height = Math.max(Math.round(bounds.height * ratio), 1);
+            context.setTransform(ratio, 0, 0, ratio, 0, 0);
+            context.strokeStyle = '#073353';
+            context.lineWidth = 2.25;
+            context.lineCap = 'round';
+            context.lineJoin = 'round';
+            initialized = true;
+            if (input.value) {
+                const restoredData = input.value;
+                const saved = new Image();
+                saved.onload = () => {
+                    if (input.value === restoredData && !drawing) context.drawImage(saved, 0, 0, canvas.width / ratio, canvas.height / ratio);
+                };
+                saved.src = restoredData;
+            }
+        };
+        initializeCanvas();
+        if (!initialized) {
+            const observer = new ResizeObserver(() => {
+                initializeCanvas();
+                if (initialized) observer.disconnect();
+            });
+            observer.observe(canvas);
+        }
         const clearDrawing = () => {
             context.clearRect(0, 0, canvas.width / ratio, canvas.height / ratio);
             input.value = '';
@@ -35,6 +58,7 @@
         };
         canvas.addEventListener('pointerdown', event => {
             event.preventDefault();
+            initializeCanvas();
             clearUpload();
             drawing = true;
             canvas.setPointerCapture(event.pointerId);
@@ -84,14 +108,6 @@
             preview.src = previewUrl;
             preview.hidden = false;
         });
-        if (input.value) {
-            const restoredData = input.value;
-            const saved = new Image();
-            saved.onload = () => {
-                if (input.value === restoredData && !drawing) context.drawImage(saved, 0, 0, canvas.width / ratio, canvas.height / ratio);
-            };
-            saved.src = restoredData;
-        }
         field.closest('form').addEventListener('submit', finish);
     });
 })();

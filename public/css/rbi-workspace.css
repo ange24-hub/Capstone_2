@@ -336,3 +336,7 @@ html.municipal-ui #report-history .rbi-history-workflow .history-submit:hover { 
     #rbi-monthly-form [data-arrival-fields][hidden] { display:none !important; }
     #rbi-monthly-form .member-entry-card:target { scroll-margin-top:100px !important; outline:3px solid #52799b !important; outline-offset:4px !important; }
 }
+.rbi-forms-workspace .rbi-signature-methods { display: grid; min-width: 0; gap: 6px; }
+.rbi-forms-workspace .signature-pad-field input[name$="_by"] { text-align: center; }
+.rbi-forms-workspace .signature-upload-preview { margin-inline: auto; }
+.rbi-forms-workspace .signature-upload-preview[hidden] { display: none; }
