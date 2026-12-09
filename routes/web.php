@@ -97,6 +97,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->name('dashboard.municipal');
 
     Route::middleware('role:'.User::ROLE_MUNICIPAL_LGU)->group(function () {
+        Route::get('/municipal/submission-history', \App\Http\Controllers\MunicipalSubmissionHistoryController::class)
+            ->name('municipal.submission-history');
         Route::prefix('municipal/population-templates')->name('municipal.population-template.')
             ->controller(\App\Http\Controllers\PopulationTemplateController::class)->group(function () {
                 Route::get('/', 'index')->name('index');

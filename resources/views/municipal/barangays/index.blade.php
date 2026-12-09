@@ -64,6 +64,7 @@
                             <div class="directory-entry-body">
                                 <section class="directory-reports-panel" aria-label="{{ $barangay->name }} reports and accounts">
                                     <div class="directory-detail-heading"><h3>Reports &amp; accounts</h3><span>{{ $barangay->secretaries_count }} approved {{ $barangay->secretaries_count === 1 ? 'secretary' : 'secretaries' }}</span></div>
+                                    <a href="{{ route('municipal.submission-history', ['barangay' => $barangay->name]) }}">View submission history for {{ $barangay->name }}</a>
                                     @if ($latestReport)
                                         <div class="directory-latest-report">
                                             <span>Latest municipal submission</span>

@@ -8,6 +8,7 @@
                 ['municipal.approvals.index', 'municipal.approvals.*', 'check', 'Account approvals'],
             ],
             'Reports' => [
+                ['municipal.submission-history', 'municipal.submission-history', 'clock', 'Submission history'],
                 ['municipal.barangays.index', 'municipal.barangays.*', 'directory', 'New Inhabitant Report'],
                 ['municipal.registry-submissions.index', 'municipal.registry-submissions.*', 'users', 'Registry submissions'],
                 ['reports.population', 'reports.population*', 'document', 'Population reports'],

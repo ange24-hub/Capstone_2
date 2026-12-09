@@ -106,6 +106,7 @@
                 </div>
             @endif
             <a class="button" href="{{ route('municipal.barangays.index') }}">Open New Inhabitant Report</a>
+            <a class="button secondary-button" href="{{ route('municipal.submission-history') }}">View submission history</a>
         </div>
         </div>
 
