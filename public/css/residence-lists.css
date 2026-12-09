@@ -1,0 +1,91 @@
+@layer print-overrides {
+    #main-content .residence-registry {
+        --ink: #193749;
+        --muted: #465f6d;
+        --line: #d2dfe2;
+        --teal: #145952;
+        display: grid !important;
+        gap: 18px !important;
+        min-width: 0 !important;
+        color: var(--ink) !important;
+    }
+    .residence-registry .res-list-header,
+    .residence-registry .res-list-panel,
+    .residence-registry .res-list-exports {
+        min-width: 0 !important;
+        border: 1px solid var(--line) !important;
+        border-radius: 14px !important;
+        background: white !important;
+    }
+    .residence-registry .res-list-header,
+    .residence-registry .res-list-toolbar,
+    .residence-registry .res-list-actions,
+    .residence-registry .res-list-search {
+        display: flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 12px !important;
+    }
+    .residence-registry .res-list-header,
+    .residence-registry .res-list-toolbar { justify-content: space-between !important; padding: clamp(16px, 2.5vw, 28px) !important; }
+    .residence-registry .res-list-header { border-inline-start: 5px solid var(--teal) !important; background: #f2f8f6 !important; }
+    .residence-registry h1, .residence-registry h2 { margin: 0 !important; color: var(--ink) !important; }
+    .residence-registry h1 { font-size: clamp(26px, 3vw, 36px) !important; line-height: 1.2 !important; }
+    .residence-registry h2 { font-size: 21px !important; }
+    .residence-registry p { margin: 5px 0 0 !important; color: var(--muted) !important; }
+    .residence-registry svg { width: 18px !important; height: 18px !important; flex: none !important; }
+    .residence-registry .res-list-location { display: flex !important; align-items: center !important; gap: 6px !important; margin: 0 0 8px !important; color: var(--teal) !important; font-weight: 650 !important; }
+    .residence-registry .res-list-link,
+    .residence-registry button { display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important; min-height: 42px !important; padding: 8px 14px !important; border-radius: 8px !important; font-weight: 600 !important; }
+    .residence-registry .res-list-link { color: var(--teal) !important; background: white !important; border: 1px solid #95b6b0 !important; text-decoration: none !important; }
+    .residence-registry button { background: var(--teal) !important; color: white !important; border: 1px solid var(--teal) !important; }
+    .residence-registry .res-list-link:hover { background: #e6f3ef !important; }
+    .residence-registry button:hover { background: #0d4841 !important; }
+    .residence-registry .res-list-search { gap: 8px !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+    .res-list-search input { flex: 1 1 150px !important; width: 205px !important; min-width: 0 !important; min-height: 42px !important; }
+    .residence-registry .res-list-table-wrap { overflow-x: auto !important; }
+    .residence-registry .res-list-table { width: 100% !important; border-collapse: collapse !important; }
+    .residence-registry .res-list-table :is(td,th) { text-align: left !important; vertical-align: top !important; padding: 14px 12px !important; border: 0 !important; border-top: 1px solid var(--line) !important; color: var(--ink) !important; overflow-wrap: anywhere !important; }
+    .residence-registry .res-list-table thead th { background: #eaf2f3 !important; color: #294955 !important; font-size: 13px !important; text-transform: none !important; letter-spacing: normal !important; }
+    .residence-registry .res-list-table tbody th { background: white !important; }
+    .res-list-table th strong, .res-list-table th small { display: block !important; text-transform: none !important; letter-spacing: normal !important; }
+    .residence-registry .res-list-table tbody th strong { font-size: 15px !important; line-height: 1.45 !important; }
+    .residence-registry .res-list-table tbody :is(th, td, a) { font-size: 14px !important; line-height: 1.5 !important; white-space: normal !important; }
+    .residence-registry .res-list-actions form { margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: transparent !important; }
+    .residence-registry .res-list-table th small { margin-top: 5px !important; color: var(--muted) !important; font-size: 13px !important; font-weight: 400 !important; }
+    .residence-registry .res-list-status { display: inline-block !important; padding: 3px 9px !important; border-radius: 7px !important; background: #e4f3ee !important; color: #1d5649 !important; font-size: 13px !important; font-weight: 650 !important; }
+    .residence-registry .res-list-status:is(.is-transferred, .is-unconfirmed) { background: #f8efdd !important; color: #704a17 !important; }
+    .residence-registry :is(.res-list-table, .res-list-search, .res-list-empty) a { color: var(--teal) !important; font-weight: 600 !important; text-decoration: underline !important; text-underline-offset: 3px !important; }
+    .residence-registry .res-list-empty { display: grid !important; justify-items: center !important; gap: 5px !important; border-top: 1px solid var(--line) !important; padding: 32px 16px !important; text-align: center !important; }
+    .residence-registry .res-list-empty svg { margin-bottom: 5px !important; color: var(--teal) !important; }
+    .residence-registry .res-list-panel nav { margin: 16px !important; }
+    .residence-registry .res-list-exports { padding: 14px 18px !important; }
+    .residence-registry .res-list-exports summary { display: flex !important; align-items: center !important; gap: 10px !important; cursor: pointer !important; color: var(--ink) !important; font-weight: 600 !important; }
+    .res-list-exports summary svg:last-child { margin-left: auto !important; }
+    .res-list-exports[open] summary svg:last-child { transform: rotate(180deg) !important; }
+    .res-list-exports .res-list-actions { margin-top: 14px !important; }
+    .residence-registry :is(a, button, input, summary):focus-visible { outline: 3px solid #16738a !important; outline-offset: 2px !important; }
+
+    .residence-registry .res-list-nav { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; margin: 0 !important; }
+    .res-list-nav .res-list-link { flex-wrap: wrap; }
+    .res-list-nav .res-list-link[aria-current="page"] { background: #e5f2ee !important; border: 2px solid var(--teal) !important; }
+    .res-list-nav .res-list-count { font-variant-numeric: tabular-nums; }
+    .residence-registry.needs-confirmation .res-list-header { border-inline-start-color: #94601b !important; background: #fbf6e9 !important; }
+    @media (max-width: 850px) {
+        .residence-registry .res-list-table thead { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+        .residence-registry .res-list-table, .residence-registry .res-list-table tbody { display: block !important; min-width: 0 !important; width: 100% !important; }
+        .residence-registry .res-list-table tr { display: grid !important; gap: 8px !important; padding: 16px !important; border-top: 1px solid var(--line) !important; }
+        .residence-registry .res-list-table tbody :is(td,th) { display: block !important; padding: 0 !important; border: none !important; background: transparent !important; }
+        .residence-registry :is(.res-list-table.movement-columns td:nth-child(n+3):nth-child(-n+5), .res-list-table td[data-label]) { display: grid !important; grid-template-columns: minmax(85px, 32%) 1fr !important; gap: 8px !important; }
+        .res-list-table td::before { color: var(--muted) !important; font-size: 13px !important; }
+        .movement-columns td:nth-child(3)::before { content: "Date moved out" !important; }
+        .movement-columns td:nth-child(4)::before { content: "Destination" !important; }
+        .movement-columns td:nth-child(5)::before { content: "Reason / Remarks" !important; }
+        .res-list-table td[data-label]::before { content: attr(data-label) !important; }
+        .res-list-table td:last-child a { display: inline-block !important; padding: 5px 0 !important; }
+    }
+    @media (max-width: 560px) {
+        .residence-registry .res-list-search { width: 100% !important; }
+        .residence-registry .res-list-search a { flex-basis: 100% !important; }
+    }
+}

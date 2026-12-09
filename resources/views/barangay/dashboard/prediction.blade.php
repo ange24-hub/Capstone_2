@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="{{ asset('css/forecast-workspace.css') }}?v={{ filemtime(public_path('css/forecast-workspace.css')) }}" media="screen">
 @endpush
 @section('content')
-<div class="statistical-forecast forecast-workspace">
+<div class="statistical-forecast forecast-workspace population-forecast-page">
     <header class="forecast-header">
         <div class="forecast-heading-row">
             <div class="forecast-heading">

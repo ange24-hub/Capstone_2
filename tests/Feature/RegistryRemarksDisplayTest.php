@@ -42,11 +42,14 @@ class RegistryRemarksDisplayTest extends TestCase
         DeceasedInhabitant::create(['barangay_id' => $barangay->id, 'household_number' => '1', 'last_name' => 'Example', 'first_name' => 'HistoricalPerson']);
         $this->actingAs($staff)->get(route('barangay.registry.active'))->assertOk()
             ->assertViewHas('registryHouseholdCount', 1)->assertSee('HerePerson')->assertSee('OverseasPerson')->assertSee('CebuPerson')->assertDontSee('[Source:')->assertSee('<span class="registry-cell-value">Cebu</span>', false);
-        foreach (['living_here' => 'HerePerson', 'living_elsewhere' => 'OverseasPerson', 'unconfirmed' => 'CebuPerson'] as $scope => $name) {
+        foreach (['living_here' => 'HerePerson', 'unconfirmed' => 'CebuPerson'] as $scope => $name) {
             $this->get(route('barangay.residence.index', ['scope' => $scope]))->assertOk()
                 ->assertDontSee('[Source:')->assertViewHas('residents', fn ($rows) => $rows->total() === 1 && $rows->first()->first_name === $name);
         }
-        $this->get(route('barangay.registry.moved-out'))->assertOk()->assertDontSee('[Source:')->assertViewHas('residents', fn ($rows) => $rows->total() === 1);
+        $this->get(route('barangay.residence.index', ['scope' => 'living_elsewhere']))
+            ->assertRedirect(route('barangay.registry.moved-out'));
+        $this->get(route('barangay.registry.moved-out'))->assertOk()->assertDontSee('[Source:')
+            ->assertViewHas('residents', fn ($rows) => $rows->total() === 1 && $rows->first()->first_name === 'OverseasPerson');
         $this->get(route('barangay.registry.deceased'))->assertOk()->assertSee('HistoricalPerson');
         $this->get(route('barangay.registry.new-inhabitants'))->assertRedirect(route('barangay.rbi-updates.history'));
         $this->get(route('barangay.rbi-updates.index'))->assertOk()->assertSee('Save Monthly Form');

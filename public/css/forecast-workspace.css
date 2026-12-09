@@ -159,5 +159,25 @@
     @media (max-width: 379px) {
         .forecast-workspace .statistical-page-tabs a svg { display: none !important; }
     }
+    .population-forecast-page {
+        --chart-actual: #075d62;
+        --chart-predicted: #993e16;
+    }
+    .population-forecast-page .forecast-heading-row { background: #eaf3f1 !important; }
+    .population-forecast-page .forecast-heading-row::before,
+    .population-forecast-page .forecast-heading-row::after { content: none !important; }
+    .population-forecast-page .forecast-heading h1 { color: #163746 !important; }
+    .population-forecast-page .forecast-heading-kicker,
+    .population-forecast-page .forecast-location { color: #334f5b !important; }
+    .population-forecast-page .forecast-heading-icon { background: #fff !important; color: var(--chart-actual) !important; border-color: #accbc5 !important; }
+    .population-forecast-page .forecast-scope-tag { color: #74401e !important; border-color: #a7b9b6 !important; }
+    .population-forecast-page .forecast-back-link { background: #fff !important; color: #125852 !important; border-color: #91b3af !important; }
+    .population-forecast-page .forecast-back-link:hover { background: #daece7 !important; color: #103e39 !important; }
+    .population-forecast-page .forecast-result { background: #fff5ec !important; border-color: #e7c8b1 !important; border-inline-start: 4px solid var(--chart-predicted) !important; }
+    .population-forecast-page .statistical-estimate { color: var(--chart-predicted) !important; }
+    .population-forecast-page :is(.statistical-result-label, .statistical-unit) { color: #573d30 !important; }
+    .population-forecast-page .statistical-chart-axis { fill: #354e5e; }
+    .population-forecast-page .statistical-chart-legend > span { color: #243e4d !important; }
+    .population-forecast-page .statistical-table th { background: #eaf2f3 !important; color: #294955 !important; }
 }
 }

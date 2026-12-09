@@ -2,7 +2,10 @@
     'use strict';
 
     const NS = 'http://www.w3.org/2000/svg';
-    const colors = { actual: '#0d9488', predicted: '#19384e' };
+    const colors = {
+        actual: 'var(--chart-actual, #0d9488)',
+        predicted: 'var(--chart-predicted, #19384e)',
+    };
     const format = value => new Intl.NumberFormat('en', { maximumFractionDigits: 2 }).format(value);
     const hasValue = value => typeof value === 'number' && Number.isFinite(value);
     const node = (tag, attributes = {}, text = '') => {
@@ -45,7 +48,7 @@
             const hitRadius = Math.min(14, Math.max(4.5, (bounds.right - bounds.left) / Math.max(1, rows.length - 1) * .42));
             const svg = node('svg', { viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': title });
             svg.append(node('title', {}, title));
-            svg.append(node('desc', {}, `Solid teal circles: ${actualLabel}. Dashed navy squares: ${predictedLabel}. Missing periods are gaps. Focus or tap a point for values.`));
+            svg.append(node('desc', {}, `Solid line with circles: ${actualLabel}. Dashed line with squares: ${predictedLabel}. Missing periods are gaps. Focus or tap a point for values.`));
 
             for (let tick = 0; tick <= top + step / 100; tick += step) {
                 svg.append(node('line', { x1: bounds.left, x2: bounds.right, y1: y(tick), y2: y(tick), class: 'statistical-chart-grid' }));
